@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-12-03T13:03:51.096Z",
+  "testCases": [
+    {
+      "testCaseId": "TC-MIC-003",
+      "sourceSheet": "MIC",
+      "sourceRow": 7,
+      "channel": "WebRTC",
+      "actorRole": "Customer",
+      "scenario": "Handle MIC inquiry from a representative",
+      "status": "INVALID",
+      "actions": [],
+      "assertions": [],
+      "unmappableSteps": [],
+      "clarificationQuestions": [
+        "Conversion failed. Review the conversion report and retry after resolving the error."
+      ],
+      "notes": [
+        "400 Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported."
+      ],
+      "defaultAssertionApplied": false
+    }
+  ]
+}

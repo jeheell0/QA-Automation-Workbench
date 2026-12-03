@@ -1,0 +1,31 @@
+{
+  "sourceFile": "C:\\Users\\edhievharoldken.deje\\Documents\\GitHub\\playwright-automation\\test-data\\Megaworld Cognigy UAT.xlsx",
+  "sourceProcessedAt": "2026-12-03T12:28:32.145Z",
+  "generatedAt": "2026-12-03T13:03:51.090Z",
+  "totalPipelineCases": 36,
+  "skippedAlreadyPassed": 7,
+  "excludedFromPlanningManualReview": 0,
+  "eligibleForConversion": 29,
+  "processedThisRun": 1,
+  "remainingEligible": 28,
+  "convertedReady": 0,
+  "needsClarification": 0,
+  "unsupported": 0,
+  "invalid": 1,
+  "errors": [
+    {
+      "testCaseId": "TC-MIC-003",
+      "error": "400 Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported."
+    }
+  ],
+  "cases": [
+    {
+      "testCaseId": "TC-MIC-003",
+      "sourceSheet": "MIC",
+      "status": "INVALID",
+      "issues": [
+        "400 Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported."
+      ]
+    }
+  ]
+}

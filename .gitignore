@@ -29,3 +29,5 @@ Thumbs.db
 
 # Vercel
 .vercel/
+
+apps/worker/artifacts/

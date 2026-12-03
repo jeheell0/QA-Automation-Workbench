@@ -2,12 +2,13 @@
   "name": "@playwright-automation/worker",
   "version": "1.0.0",
   "private": true,
-  "type": "commonjs",
+  "type": "module",
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "pipeline": "tsx src/pipeline/cli.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",

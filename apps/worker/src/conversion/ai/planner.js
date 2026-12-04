@@ -1,8 +1,8 @@
 import OpenAI from "openai";
-import { PlannerResultSchema } from "../types/conversion.types.js";
+import { LocatorSchema, PlannerResultSchema } from "../types/conversion.types.js";
 const SYSTEM_PROMPT = `You are a senior QA automation architect. Convert one supplied test case into a deterministic, source-traceable execution plan for a separate QA worker. Return one JSON object only.
 
-Return exactly these keys: actions, assertions, verificationRequirements, unmappableSteps, clarificationQuestions, notes. Always return arrays, including empty arrays. Every action and assertion MUST include a concise, non-empty description. When an action or assertion maps to a specific Test Step, include sourceStep containing the exact relevant source step text. sourceStep is traceability metadata, not a replacement for description.
+Return exactly these keys: actions, assertions, verificationRequirements, unmappableSteps, clarificationQuestions, notes. Always return arrays, including empty arrays. Every action and assertion MUST include a concise, non-empty description. Every action mapped to a supplied Test Step MUST include sourceStep containing the exact relevant source step text. sourceStep is traceability metadata, not a replacement for description. The supplied Test Steps may be a subset of the original case; do not infer or recreate omitted steps.
 
 ACTION TYPES:
 - Browser: navigate, click, fill, select, check, uncheck, press, hover, waitFor.
@@ -60,9 +60,12 @@ function getTransport(channel) {
 }
 function normalizeUnmappableSteps(value) {
     if (!Array.isArray(value))
-        return [];
+        throw new PlannerOutputError("Planner output must include an unmappableSteps array.");
     return value.map((item, index) => {
-        const entry = typeof item === "object" && item !== null ? item : {};
+        if (typeof item !== "object" || item === null || Array.isArray(item)) {
+            throw new PlannerOutputError(`Unmappable-step entry ${index + 1} must be an object.`);
+        }
+        const entry = item;
         const step = typeof entry.step === "string" && entry.step.trim()
             ? entry.step.trim()
             : typeof entry.sourceStep === "string" && entry.sourceStep.trim()
@@ -112,31 +115,68 @@ function assertionDescription(assertion) {
         default: return "Verify the specified expected result.";
     }
 }
-function normalizeActions(value, channel) {
+function normalizeActions(value, channel, mappingSource, generatedUnmappable, generatedQuestions, generatedNotes) {
     if (!Array.isArray(value))
-        return [];
+        throw new PlannerOutputError("Planner output must include an actions array.");
     const inferredTransport = getTransport(channel);
-    return value.map((item) => {
-        if (typeof item !== "object" || item === null)
-            return item;
+    const browserActions = new Set(["click", "fill", "select", "check", "uncheck", "press", "hover", "waitFor"]);
+    const knownActions = new Set(["navigate", ...browserActions, "sendMessage", "expectResponse", "unsupported"]);
+    return value.flatMap((item, index) => {
+        if (typeof item !== "object" || item === null || Array.isArray(item)) {
+            throw new PlannerOutputError(`Planner action ${index + 1} is not an object.`);
+        }
         const action = { ...item };
+        const type = typeof action.type === "string" ? action.type : "";
+        if (!knownActions.has(type)) {
+            throw new PlannerOutputError(`Planner action ${index + 1} has an unknown action type: ${type || "<missing>"}.`);
+        }
+        const missing = [];
+        if (type === "navigate" && (typeof action.url !== "string" || !action.url.trim()))
+            missing.push("an explicit URL");
+        if (browserActions.has(type)) {
+            const locator = LocatorSchema.safeParse(action.locator);
+            if (!locator.success)
+                missing.push("a complete locator (strategy and value)");
+        }
+        if (["fill", "select"].includes(type) && typeof action.value !== "string")
+            missing.push("a value from the source test data or step");
+        if (type === "press" && (typeof action.key !== "string" || !action.key.trim()))
+            missing.push("a key to press");
+        if (type === "waitFor" && !["visible", "hidden", "attached", "detached"].includes(String(action.state)))
+            missing.push("a valid wait state");
+        if (type === "sendMessage" && (typeof action.message !== "string" || !action.message.trim()))
+            missing.push("the message content");
+        if (type === "expectResponse" && (typeof action.expectedText !== "string" || !action.expectedText.trim()))
+            missing.push("the literal expected response");
+        if (type === "unsupported" && (typeof action.reason !== "string" || !action.reason.trim()))
+            missing.push("a reason explaining the unsupported capability");
+        if (missing.length > 0) {
+            const sourceStep = typeof action.sourceStep === "string" && action.sourceStep.trim()
+                ? action.sourceStep.trim()
+                : `AI-planned action ${index + 1}`;
+            const reason = `The planner action is incomplete: missing ${missing.join(", ")}.`;
+            generatedUnmappable.push({ step: sourceStep, reason });
+            generatedQuestions.push(`Please provide ${missing.join(" and ")} for: ${sourceStep}`);
+            generatedNotes.push(`Action ${index + 1} was withheld from execution because it lacked ${missing.join(", ")}.`);
+            return [];
+        }
         if (typeof action.description !== "string" || !action.description.trim()) {
             action.description = actionDescription(action);
         }
         else {
             action.description = action.description.trim();
         }
-        if (typeof action.sourceStep === "string" && action.sourceStep.trim()) {
+        if (typeof action.sourceStep === "string" && action.sourceStep.trim())
             action.sourceStep = action.sourceStep.trim();
-        }
-        else {
+        else
             delete action.sourceStep;
-        }
-        if (action.type === "sendMessage") {
-            // The source worksheet's explicit channel is authoritative over an AI guess.
+        if (mappingSource !== "PRESERVE")
+            action.mappingSource = mappingSource;
+        else if (action.mappingSource !== "DETERMINISTIC" && action.mappingSource !== "AI")
+            action.mappingSource = "AI";
+        if (type === "sendMessage")
             action.transport = inferredTransport;
-        }
-        return action;
+        return [action];
     });
 }
 function addSemanticAssertion(assertions, expectedBehavior, description, passCriteria, failCriteria) {
@@ -166,65 +206,107 @@ function addRequirement(requirements, questions, requirement) {
 }
 function normalizeVerificationRequirements(value) {
     if (!Array.isArray(value))
-        return [];
-    return value.flatMap((item) => {
-        if (typeof item !== "object" || item === null)
-            return [];
+        throw new PlannerOutputError("Planner output must include a verificationRequirements array.");
+    return value.map((item, index) => {
+        if (typeof item !== "object" || item === null || Array.isArray(item)) {
+            throw new PlannerOutputError(`Verification requirement ${index + 1} must be an object.`);
+        }
         const requirement = item;
-        if (!["zendesk_api", "cognigy_api", "manual"].includes(String(requirement.target)))
-            return [];
-        if (!["ticket_exists", "protected_lookup_absent", "handover_initiated", "reference_value_verified", "custom"].includes(String(requirement.capability)))
-            return [];
+        if (!["zendesk_api", "cognigy_api", "manual"].includes(String(requirement.target))) {
+            throw new PlannerOutputError(`Verification requirement ${index + 1} has an unsupported target.`);
+        }
+        if (!["ticket_exists", "protected_lookup_absent", "handover_initiated", "reference_value_verified", "custom"].includes(String(requirement.capability))) {
+            throw new PlannerOutputError(`Verification requirement ${index + 1} has an unsupported capability.`);
+        }
         const description = typeof requirement.description === "string" && requirement.description.trim()
             ? requirement.description.trim() : `Verify ${String(requirement.capability).replaceAll("_", " ")}.`;
         const clarificationQuestion = typeof requirement.clarificationQuestion === "string" && requirement.clarificationQuestion.trim()
             ? requirement.clarificationQuestion.trim()
             : `Please specify the authoritative evidence source and correlation strategy for: ${description}`;
-        return [{
-                target: requirement.target,
-                capability: requirement.capability,
-                description,
-                expectedOutcome: typeof requirement.expectedOutcome === "string" && requirement.expectedOutcome.trim()
-                    ? requirement.expectedOutcome.trim() : description,
-                evidenceNeeded: typeof requirement.evidenceNeeded === "string" && requirement.evidenceNeeded.trim()
-                    ? requirement.evidenceNeeded.trim() : "An authoritative evidence source and a deterministic correlation strategy must be specified.",
-                ...(typeof requirement.correlationStrategy === "string" && requirement.correlationStrategy.trim()
-                    ? { correlationStrategy: requirement.correlationStrategy.trim() } : {}),
-                status: "NEEDS_CLARIFICATION",
-                clarificationQuestion,
-                blocking: true,
-            }];
+        return {
+            target: requirement.target,
+            capability: requirement.capability,
+            description,
+            expectedOutcome: typeof requirement.expectedOutcome === "string" && requirement.expectedOutcome.trim()
+                ? requirement.expectedOutcome.trim() : description,
+            evidenceNeeded: typeof requirement.evidenceNeeded === "string" && requirement.evidenceNeeded.trim()
+                ? requirement.evidenceNeeded.trim() : "An authoritative evidence source and a deterministic correlation strategy must be specified.",
+            ...(typeof requirement.correlationStrategy === "string" && requirement.correlationStrategy.trim()
+                ? { correlationStrategy: requirement.correlationStrategy.trim() } : {}),
+            status: "NEEDS_CLARIFICATION",
+            clarificationQuestion,
+            blocking: true,
+        };
     });
 }
-function normalizeAssertions(value) {
+function normalizeAssertions(value, mappingSource, generatedUnmappable, generatedQuestions, generatedNotes) {
     if (!Array.isArray(value))
-        return [];
-    return value.map((item) => {
-        if (typeof item !== "object" || item === null)
-            return item;
+        throw new PlannerOutputError("Planner output must include an assertions array.");
+    const locatorTypes = new Set(["visible", "hidden", "text", "enabled", "disabled", "value"]);
+    const knownTypes = new Set(["visible", "hidden", "text", "url", "enabled", "disabled", "value", "conversationResponse", "conversationBehavior", "external"]);
+    return value.flatMap((item, index) => {
+        if (typeof item !== "object" || item === null || Array.isArray(item)) {
+            throw new PlannerOutputError(`Planner assertion ${index + 1} is not an object.`);
+        }
         const assertion = { ...item };
-        if (typeof assertion.description !== "string" || !assertion.description.trim()) {
+        const type = typeof assertion.type === "string" ? assertion.type : "";
+        if (!knownTypes.has(type)) {
+            throw new PlannerOutputError(`Planner assertion ${index + 1} has an unknown assertion type: ${type || "<missing>"}.`);
+        }
+        const missing = [];
+        if (locatorTypes.has(type) && !LocatorSchema.safeParse(assertion.locator).success)
+            missing.push("a complete locator");
+        if (["text", "url", "value"].includes(type) && typeof assertion.expected !== "string")
+            missing.push("the expected value");
+        if (type === "conversationResponse" && (typeof assertion.expectedText !== "string" || !assertion.expectedText.trim()))
+            missing.push("the literal expected response");
+        if (type === "conversationBehavior") {
+            if (typeof assertion.expectedBehavior !== "string" || !assertion.expectedBehavior.trim())
+                missing.push("the expected behavior");
+            if (!Array.isArray(assertion.passCriteria) || assertion.passCriteria.length === 0)
+                missing.push("pass criteria");
+            if (!Array.isArray(assertion.failCriteria) || assertion.failCriteria.length === 0)
+                missing.push("fail criteria");
+        }
+        if (type === "external") {
+            if (!(["zendesk_api", "cognigy_api"].includes(String(assertion.target))))
+                missing.push("an external verification target");
+            if (typeof assertion.resource !== "string" || !assertion.resource.trim())
+                missing.push("the external resource");
+            if (!(["exists", "not_exists", "equals", "contains"].includes(String(assertion.operation))))
+                missing.push("a supported verification operation");
+        }
+        if (missing.length > 0) {
+            const sourceStep = typeof assertion.sourceStep === "string" && assertion.sourceStep.trim()
+                ? assertion.sourceStep.trim()
+                : `Expected Output assertion ${index + 1}`;
+            const reason = `The planner assertion is incomplete: missing ${missing.join(", ")}.`;
+            generatedUnmappable.push({ step: sourceStep, reason });
+            generatedQuestions.push(`Please provide ${missing.join(" and ")} for ${sourceStep}.`);
+            generatedNotes.push(`Assertion ${index + 1} was withheld because it lacked ${missing.join(", ")}.`);
+            return [];
+        }
+        if (typeof assertion.description !== "string" || !assertion.description.trim())
             assertion.description = assertionDescription(assertion);
-        }
-        else {
+        else
             assertion.description = assertion.description.trim();
-        }
-        if (typeof assertion.sourceStep === "string" && assertion.sourceStep.trim()) {
+        if (typeof assertion.sourceStep === "string" && assertion.sourceStep.trim())
             assertion.sourceStep = assertion.sourceStep.trim();
-        }
-        else {
+        else
             delete assertion.sourceStep;
-        }
-        if (assertion.type === "conversationBehavior") {
+        if (mappingSource !== "PRESERVE")
+            assertion.mappingSource = mappingSource;
+        else if (assertion.mappingSource !== "DETERMINISTIC" && assertion.mappingSource !== "AI")
+            assertion.mappingSource = "AI";
+        if (type === "conversationBehavior") {
             const behavior = String(assertion.expectedBehavior ?? "The expected bot behavior is not specified.");
             assertion.evaluator = "semantic";
             assertion.evidence = "conversation_transcript";
-            assertion.passCriteria = Array.isArray(assertion.passCriteria) && assertion.passCriteria.length > 0
-                ? assertion.passCriteria : [behavior];
+            assertion.passCriteria = Array.isArray(assertion.passCriteria) && assertion.passCriteria.length > 0 ? assertion.passCriteria : [behavior];
             assertion.failCriteria = Array.isArray(assertion.failCriteria) && assertion.failCriteria.length > 0
                 ? assertion.failCriteria : ["The transcript contradicts the expected behavior or demonstrates the prohibited behavior."];
         }
-        return assertion;
+        return [assertion];
     });
 }
 /**
@@ -409,20 +491,39 @@ export class PlannerOutputError extends Error {
         this.name = "PlannerOutputError";
     }
 }
-export function normalizePlannerOutput(rawValue, channel) {
+export function normalizePlannerOutput(rawValue, channel, mappingSource = "AI") {
     if (typeof rawValue !== "object" || rawValue === null || Array.isArray(rawValue)) {
-        throw new PlannerOutputError("AI returned an invalid planner object.");
+        throw new PlannerOutputError("Planner returned an invalid planner object.");
     }
     const raw = rawValue;
+    const requiredArrayKeys = ["verificationRequirements", "unmappableSteps", "clarificationQuestions", "notes"];
+    for (const key of requiredArrayKeys) {
+        if (!Array.isArray(raw[key]))
+            throw new PlannerOutputError(`Planner output must include a ${key} array.`);
+    }
+    const generatedUnmappable = [];
+    const generatedQuestions = [];
+    const generatedNotes = [];
     const result = {
-        actions: normalizeActions(raw.actions, channel),
-        assertions: normalizeAssertions(raw.assertions),
+        actions: normalizeActions(raw.actions, channel, mappingSource, generatedUnmappable, generatedQuestions, generatedNotes),
+        assertions: normalizeAssertions(raw.assertions, mappingSource, generatedUnmappable, generatedQuestions, generatedNotes),
         verificationRequirements: normalizeVerificationRequirements(raw.verificationRequirements),
-        unmappableSteps: normalizeUnmappableSteps(raw.unmappableSteps),
-        clarificationQuestions: Array.isArray(raw.clarificationQuestions) ? raw.clarificationQuestions : [],
-        notes: Array.isArray(raw.notes) ? raw.notes : [],
+        unmappableSteps: [...normalizeUnmappableSteps(raw.unmappableSteps), ...generatedUnmappable],
+        clarificationQuestions: uniqueStrings([
+            ...raw.clarificationQuestions,
+            ...generatedQuestions,
+        ]),
+        notes: uniqueStrings([
+            ...raw.notes,
+            ...generatedNotes,
+        ]),
     };
-    return PlannerResultSchema.parse(result);
+    try {
+        return PlannerResultSchema.parse(result);
+    }
+    catch (error) {
+        throw new PlannerOutputError(`Planner output failed schema validation: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    }
 }
 export async function planTestCase(input) {
     const apiKey = process.env.OPENAI_API_KEY;
@@ -470,6 +571,10 @@ export async function planTestCase(input) {
         input.expectedOutput,
     ].filter((value) => typeof value === "string" && value.trim().length > 0).join("\n");
     ensureExpectedOutcomeCoverage(input.expectedOutput, mutableResult, sourceContext);
+    for (const action of mutableResult.actions)
+        action.mappingSource = "AI";
+    for (const assertion of mutableResult.assertions)
+        assertion.mappingSource = "AI";
     try {
         return PlannerResultSchema.parse(mutableResult);
     }

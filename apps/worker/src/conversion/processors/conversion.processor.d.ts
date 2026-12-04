@@ -1,4 +1,6 @@
-export declare function convertPipelineData(raw: unknown, onProgress?: (message: string) => void, limit?: number): Promise<{
+import { planTestCase } from "../ai/planner.js";
+import type { PlannerResult } from "../types/conversion.types.js";
+export declare function convertPipelineData(raw: unknown, onProgress?: (message: string) => void, limit?: number, plannerOverride?: (input: Parameters<typeof planTestCase>[0]) => Promise<PlannerResult>): Promise<{
     instructions: {
         testCaseId: string;
         sourceSheet: string;
@@ -18,6 +20,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
             type: "navigate";
             url: string;
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "click";
@@ -28,6 +31,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
                 exact?: boolean | undefined;
             };
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "fill";
@@ -39,6 +43,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
             };
             value: string;
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "select";
@@ -50,6 +55,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
             };
             value: string;
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "check";
@@ -60,6 +66,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
                 exact?: boolean | undefined;
             };
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "uncheck";
@@ -70,6 +77,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
                 exact?: boolean | undefined;
             };
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "press";
@@ -81,6 +89,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
             };
             key: string;
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "hover";
@@ -91,6 +100,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
                 exact?: boolean | undefined;
             };
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "waitFor";
@@ -102,12 +112,14 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
             };
             state: "visible" | "hidden" | "attached" | "detached";
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "sendMessage";
             message: string;
             transport: "text" | "webrtc" | "unknown";
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
             interfaceHint?: string | undefined;
         } | {
             description: string;
@@ -115,11 +127,13 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
             expectedText: string;
             match: "exact" | "contains";
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "unsupported";
             reason: string;
             sourceStep: string;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         })[];
         assertions: ({
             description: string;
@@ -131,6 +145,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
                 exact?: boolean | undefined;
             };
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "hidden";
@@ -141,6 +156,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
                 exact?: boolean | undefined;
             };
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "text";
@@ -153,12 +169,14 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
             expected: string;
             match: "exact" | "contains";
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "url";
             expected: string;
             match: "exact" | "contains";
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "enabled";
@@ -169,6 +187,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
                 exact?: boolean | undefined;
             };
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "disabled";
@@ -179,6 +198,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
                 exact?: boolean | undefined;
             };
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "value";
@@ -190,12 +210,14 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
             };
             expected: string;
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "conversationResponse";
             expectedText: string;
             match: "exact" | "contains";
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "conversationBehavior";
@@ -205,6 +227,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
             passCriteria: string[];
             failCriteria: string[];
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
         } | {
             description: string;
             type: "external";
@@ -212,6 +235,7 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
             resource: string;
             operation: "contains" | "exists" | "not_exists" | "equals";
             sourceStep?: string | undefined;
+            mappingSource?: "DETERMINISTIC" | "AI" | undefined;
             correlation?: string | undefined;
             field?: string | undefined;
             expected?: string | undefined;
@@ -252,8 +276,62 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
         unsupported: number;
         invalid: number;
         conversionErrors: number;
+        aiUsage: {
+            strategy: string;
+            aiEnabled: boolean;
+            aiMode: string;
+            processedCases: number;
+            totalSourceSteps: number;
+            deterministicMappedSteps: number;
+            unresolvedSteps: number;
+            deterministicActions: number;
+            deterministicAssertions: number;
+            deterministicClarificationItems: number;
+            deterministicCases: number;
+            deterministicReviewCases: number;
+            aiAssistedCases: number;
+            aiCalls: number;
+            aiPlannerInvocations: number;
+            aiCallMetric: string;
+            aiStepMetric: string;
+            aiExpectedOutputMetric: string;
+            aiAssistedSteps: number;
+            aiAssistedExpectedOutputs: number;
+            aiGeneratedActions: number;
+            aiGeneratedAssertions: number;
+            stepsRequiringClarification: number;
+            stepDispositionCounts: {
+                mapped: number;
+                deferredToAi: number;
+                needsClarification: number;
+                coveredByClarification: number;
+                contextForAssertions: number;
+            };
+            cases: {
+                testCaseId: string;
+                sourceSheet: string;
+                sourceRow: number;
+                planningMode: "DETERMINISTIC" | "AI_ASSISTED" | "DETERMINISTIC_REVIEW";
+                aiCalls: number;
+                deterministicMappedSteps: number;
+                unresolvedSteps: number;
+                aiAssistedSteps: number;
+                aiAssistedExpectedOutput: boolean;
+                deterministicActions: number;
+                aiGeneratedActions: number;
+                deterministicAssertions: number;
+                aiGeneratedAssertions: number;
+                stepDispositions: Array<{
+                    sourceStep: string;
+                    disposition: string;
+                    reason?: string;
+                }>;
+            }[];
+        };
         errors: {
             testCaseId: string;
+            sourceSheet: string;
+            sourceRow: number;
             error: string;
             status: "INVALID" | "CONVERSION_ERROR";
         }[];
@@ -279,6 +357,21 @@ export declare function convertPipelineData(raw: unknown, onProgress?: (message:
                 correlationStrategy?: string | undefined;
             }[];
             clarificationQuestions: string[];
+            mapping: {
+                actions: {
+                    deterministic: number;
+                    ai: number;
+                };
+                assertions: {
+                    deterministic: number;
+                    ai: number;
+                };
+            };
+            stepMapping: {
+                sourceStep: string;
+                disposition: string;
+                reason?: string;
+            }[];
             issues: string[];
         }[];
     };

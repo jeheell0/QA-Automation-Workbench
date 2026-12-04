@@ -7,14 +7,21 @@ export const LocatorSchema = z.object({
   exact: z.boolean().optional(),
 }).strict();
 
+export const MappingSourceSchema = z.enum(["DETERMINISTIC", "AI"]);
+export type MappingSource = z.infer<typeof MappingSourceSchema>;
+
 const BaseAction = z.object({
   description: z.string().min(1),
   sourceStep: z.string().min(1).optional(),
+  /** Audit metadata; additive to the v4 contract and ignored by execution routing. */
+  mappingSource: MappingSourceSchema.optional(),
 });
 
 const BaseAssertion = z.object({
   description: z.string().min(1),
   sourceStep: z.string().min(1).optional(),
+  /** Audit metadata; additive to the v4 contract and ignored by execution routing. */
+  mappingSource: MappingSourceSchema.optional(),
 });
 
 export const ActionSchema = z.discriminatedUnion("type", [

@@ -5,13 +5,18 @@ export const LocatorSchema = z.object({
     name: z.string().optional(),
     exact: z.boolean().optional(),
 }).strict();
+export const MappingSourceSchema = z.enum(["DETERMINISTIC", "AI"]);
 const BaseAction = z.object({
     description: z.string().min(1),
     sourceStep: z.string().min(1).optional(),
+    /** Audit metadata; additive to the v4 contract and ignored by execution routing. */
+    mappingSource: MappingSourceSchema.optional(),
 });
 const BaseAssertion = z.object({
     description: z.string().min(1),
     sourceStep: z.string().min(1).optional(),
+    /** Audit metadata; additive to the v4 contract and ignored by execution routing. */
+    mappingSource: MappingSourceSchema.optional(),
 });
 export const ActionSchema = z.discriminatedUnion("type", [
     BaseAction.extend({ type: z.literal("navigate"), url: z.string().min(1) }).strict(),

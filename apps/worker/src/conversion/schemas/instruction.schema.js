@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { PlannerResultSchema } from "../types/conversion.types.js";
 export const PipelineCaseSchema = z.object({
-    sourceSheet: z.string(),
-    sourceRow: z.number().int(),
-    testCaseId: z.string().min(1),
+    sourceSheet: z.string().trim().min(1),
+    sourceRow: z.number().int().positive(),
+    testCaseId: z.string().trim().min(1),
     channel: z.string().nullable().optional(),
     actorRole: z.string().nullable().optional(),
     testScenario: z.string().nullable().optional(),
@@ -27,9 +27,9 @@ export const ExecutionProfileSchema = z.object({
     conversationTransport: z.enum(["webrtc", "text"]).nullable(),
 }).strict();
 export const InstructionCaseSchema = z.object({
-    testCaseId: z.string().min(1),
-    sourceSheet: z.string(),
-    sourceRow: z.number().int(),
+    testCaseId: z.string().trim().min(1),
+    sourceSheet: z.string().trim().min(1),
+    sourceRow: z.number().int().positive(),
     channel: z.string().nullable(),
     actorRole: z.string().nullable(),
     scenario: z.string().nullable(),

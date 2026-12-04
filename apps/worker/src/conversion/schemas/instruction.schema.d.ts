@@ -92,11 +92,19 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     actions: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"navigate">;
         url: z.ZodString;
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"click">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -115,6 +123,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"fill">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -134,6 +146,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"select">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -153,6 +169,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"check">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -171,6 +191,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"uncheck">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -189,6 +213,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"press">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -208,6 +236,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"hover">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -226,6 +258,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"waitFor">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -250,6 +286,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"sendMessage">;
         message: z.ZodString;
         transport: z.ZodEnum<{
@@ -261,6 +301,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"expectResponse">;
         expectedText: z.ZodString;
         match: z.ZodDefault<z.ZodEnum<{
@@ -269,6 +313,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
         }>>;
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"unsupported">;
         reason: z.ZodString;
         sourceStep: z.ZodString;
@@ -276,6 +324,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     assertions: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"visible">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -294,6 +346,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"hidden">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -312,6 +368,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"text">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -335,6 +395,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"url">;
         expected: z.ZodString;
         match: z.ZodDefault<z.ZodEnum<{
@@ -344,6 +408,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"enabled">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -362,6 +430,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"disabled">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -380,6 +452,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"value">;
         locator: z.ZodObject<{
             strategy: z.ZodEnum<{
@@ -399,6 +475,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"conversationResponse">;
         expectedText: z.ZodString;
         match: z.ZodDefault<z.ZodEnum<{
@@ -408,6 +488,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"conversationBehavior">;
         expectedBehavior: z.ZodString;
         evaluator: z.ZodLiteral<"semantic">;
@@ -417,6 +501,10 @@ export declare const InstructionCaseSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         description: z.ZodString;
         sourceStep: z.ZodOptional<z.ZodString>;
+        mappingSource: z.ZodOptional<z.ZodEnum<{
+            DETERMINISTIC: "DETERMINISTIC";
+            AI: "AI";
+        }>>;
         type: z.ZodLiteral<"external">;
         target: z.ZodEnum<{
             zendesk_api: "zendesk_api";
@@ -509,11 +597,19 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         actions: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"navigate">;
             url: z.ZodString;
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"click">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -532,6 +628,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"fill">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -551,6 +651,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"select">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -570,6 +674,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"check">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -588,6 +696,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"uncheck">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -606,6 +718,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"press">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -625,6 +741,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"hover">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -643,6 +763,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"waitFor">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -667,6 +791,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"sendMessage">;
             message: z.ZodString;
             transport: z.ZodEnum<{
@@ -678,6 +806,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"expectResponse">;
             expectedText: z.ZodString;
             match: z.ZodDefault<z.ZodEnum<{
@@ -686,6 +818,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"unsupported">;
             reason: z.ZodString;
             sourceStep: z.ZodString;
@@ -693,6 +829,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         assertions: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"visible">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -711,6 +851,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"hidden">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -729,6 +873,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"text">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -752,6 +900,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"url">;
             expected: z.ZodString;
             match: z.ZodDefault<z.ZodEnum<{
@@ -761,6 +913,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"enabled">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -779,6 +935,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"disabled">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -797,6 +957,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"value">;
             locator: z.ZodObject<{
                 strategy: z.ZodEnum<{
@@ -816,6 +980,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"conversationResponse">;
             expectedText: z.ZodString;
             match: z.ZodDefault<z.ZodEnum<{
@@ -825,6 +993,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"conversationBehavior">;
             expectedBehavior: z.ZodString;
             evaluator: z.ZodLiteral<"semantic">;
@@ -834,6 +1006,10 @@ export declare const PlaywrightInstructionFileSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             description: z.ZodString;
             sourceStep: z.ZodOptional<z.ZodString>;
+            mappingSource: z.ZodOptional<z.ZodEnum<{
+                DETERMINISTIC: "DETERMINISTIC";
+                AI: "AI";
+            }>>;
             type: z.ZodLiteral<"external">;
             target: z.ZodEnum<{
                 zendesk_api: "zendesk_api";

@@ -1,7 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, CheckCircle2, CircleAlert } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  CircleAlert,
+  Download,
+  LoaderCircle,
+} from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,9 +27,18 @@ import type {
   ConvertedTestCase,
   WorkbookConversionResult,
 } from "@/services/upload/conversion-service";
+import type {
+  WorkbookAutomationResult,
+  WorkflowCaseResult,
+  WorkflowStatus,
+} from "@/services/upload/automation-service";
 
 interface ConversionResultsPanelProps {
   result: WorkbookConversionResult;
+  isAutomating: boolean;
+  automationError: string | null;
+  automationResult: WorkbookAutomationResult | null;
+  onProceedAutomation: () => void;
 }
 
 type ResultsTab = "ready" | "clarification";
@@ -34,6 +50,13 @@ const STATUS_STYLES: Record<ConversionStatus, string> = {
   INVALID: "border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] text-[var(--status-fail-fg)]",
   CONVERSION_ERROR: "border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] text-[var(--status-fail-fg)]",
   SKIPPED_ALREADY_PASSED: "border-[var(--border-subtle)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]",
+};
+
+const WORKFLOW_STATUS_STYLES: Record<WorkflowStatus, string> = {
+  PASS: "border-[var(--status-pass-border)] bg-[var(--status-pass-bg)] text-[var(--status-pass-fg)]",
+  FAIL: "border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] text-[var(--status-fail-fg)]",
+  FLAKY: "border-[var(--status-flaky-border)] bg-[var(--status-flaky-bg)] text-[var(--status-flaky-fg)]",
+  "CANNOT RUN": "border-[var(--border-subtle)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]",
 };
 
 function statusLabel(status: ConversionStatus): string {
@@ -74,8 +97,6 @@ function actionDetails(action: PlannedAction): string {
       return `${action.transport}: ${action.message}`;
     case "expectResponse":
       return `${action.match} response: ${action.expectedText}`;
-    case "apiRequest":
-      return `${action.method} ${action.endpointConfigKey}`;
     case "unsupported":
       return action.reason;
   }
@@ -184,9 +205,120 @@ function ClarificationCaseCard({ testCase }: { testCase: ConvertedTestCase }) {
   );
 }
 
-export function ConversionResultsPanel({ result }: ConversionResultsPanelProps) {
+function WorkflowCaseCard({ testCase }: { testCase: WorkflowCaseResult }) {
+  return (
+    <article className="space-y-3 rounded-lg border border-[var(--border-subtle)] p-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h4 className="font-mono text-sm font-semibold text-[var(--text-primary)]">
+            {testCase.testCaseId}
+          </h4>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            {testCase.sourceSheet} · Row {testCase.sourceRow} · {testCase.disposition.replaceAll("_", " ")}
+          </p>
+        </div>
+        <Badge className={WORKFLOW_STATUS_STYLES[testCase.status]}>{testCase.status}</Badge>
+      </div>
+      <p className="text-sm text-[var(--text-secondary)]">{testCase.actualResult}</p>
+      {testCase.remarks ? (
+        <p className="text-xs text-[var(--text-muted)]">{testCase.remarks}</p>
+      ) : null}
+      {testCase.attempts.length > 0 ? (
+        <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+          {testCase.attempts.map((attempt) => (
+            <div
+              key={`${testCase.testCaseId}-attempt-${attempt.attempt}`}
+              className="rounded-md bg-[var(--surface-secondary)]/60 p-3"
+            >
+              <p className="text-xs font-semibold text-[var(--text-primary)]">
+                Attempt {attempt.attempt}: {attempt.status}
+              </p>
+              {attempt.actions.map((step) => (
+                <p
+                  key={`action-${step.index}`}
+                  className="mt-1 break-words text-xs text-[var(--text-secondary)]"
+                >
+                  {step.status} · {step.detail}
+                </p>
+              ))}
+              {attempt.assertions.map((step) => (
+                <p
+                  key={`assertion-${step.index}`}
+                  className="mt-1 break-words text-xs text-[var(--text-secondary)]"
+                >
+                  {step.status} · {step.detail}
+                </p>
+              ))}
+              {attempt.errors.map((error, index) => (
+                <p
+                  key={`${testCase.testCaseId}-attempt-${attempt.attempt}-error-${index}`}
+                  className="mt-1 text-xs text-[var(--status-fail-fg)]"
+                >
+                  {error}
+                </p>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+function AutomationResults({ result }: { result: WorkbookAutomationResult }) {
+  return (
+    <section className="space-y-4 border-t border-[var(--border-subtle)] pt-5" aria-labelledby="automation-results-title">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h3 id="automation-results-title" className="text-sm font-semibold text-[var(--text-primary)]">
+            Automation Results
+          </h3>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            Completed {new Date(result.generatedAt).toLocaleString()} · {result.cases.length} workbook rows processed
+          </p>
+        </div>
+        <Button asChild variant="outline">
+          <a href={result.workbookUrl} download={result.outputFileName}>
+            <Download aria-hidden="true" />
+            Download updated workbook
+          </a>
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Automation outcome summary">
+        {(["PASS", "FAIL", "FLAKY", "CANNOT RUN"] as const).map((status) => (
+          <div key={status} className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-secondary)]/50 p-3">
+            <p className="text-xs text-[var(--text-muted)]">{status}</p>
+            <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">
+              {result.counts[status]}
+            </p>
+          </div>
+        ))}
+      </div>
+      {result.alreadyPassed > 0 ? (
+        <p className="text-xs text-[var(--text-muted)]">
+          {result.alreadyPassed} case{result.alreadyPassed === 1 ? "" : "s"} were already passed and were not re-executed.
+        </p>
+      ) : null}
+      <div className="space-y-3">
+        {result.cases.map((testCase) => (
+          <WorkflowCaseCard
+            key={`${testCase.sourceSheet}-${testCase.testCaseId}-${testCase.sourceRow}`}
+            testCase={testCase}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function ConversionResultsPanel({
+  result,
+  isAutomating,
+  automationError,
+  automationResult,
+  onProceedAutomation,
+}: ConversionResultsPanelProps) {
   const [activeTab, setActiveTab] = React.useState<ResultsTab>("ready");
-  const [proceedClicked, setProceedClicked] = React.useState(false);
   const readyCases = result.testCases.filter((testCase) => testCase.status === "READY");
   const clarificationCases = result.testCases.filter(
     (testCase) => testCase.status === "NEEDS_CLARIFICATION",
@@ -328,11 +460,15 @@ export function ConversionResultsPanel({ result }: ConversionResultsPanelProps) 
 
         <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="text-sm text-[var(--text-secondary)]">
-            {proceedClicked ? (
+            {isAutomating ? (
               <span className="inline-flex items-center gap-2" role="status">
-                <CircleAlert className="h-4 w-4" aria-hidden="true" />
-                Ready cases are identified. Test execution is the next workflow
-                stage.
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Converting instructions, running browser automation, and updating the workbook…
+              </span>
+            ) : automationResult ? (
+              <span className="inline-flex items-center gap-2" role="status">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                Automation is complete. Review the outcomes and download the updated workbook.
               </span>
             ) : (
               <span>
@@ -344,15 +480,31 @@ export function ConversionResultsPanel({ result }: ConversionResultsPanelProps) 
           </div>
           <Button
             type="button"
-            disabled={result.summary.convertedReady === 0 || proceedClicked}
-            onClick={() => setProceedClicked(true)}
+            disabled={result.summary.convertedReady === 0 || isAutomating || automationResult !== null}
+            onClick={onProceedAutomation}
           >
-            {proceedClicked ? <CheckCircle2 aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}
-            {proceedClicked
-              ? "Ready Cases Selected"
-              : "Proceed Automating Ready Steps"}
+            {isAutomating ? (
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+            ) : automationResult ? (
+              <CheckCircle2 aria-hidden="true" />
+            ) : (
+              <ArrowRight aria-hidden="true" />
+            )}
+            {isAutomating
+              ? "Running Automation"
+              : automationResult
+                ? "Automation Complete"
+                : "Proceed with Automation"}
           </Button>
         </div>
+        {automationError ? (
+          <Alert variant="destructive">
+            <CircleAlert aria-hidden="true" />
+            <AlertTitle>Automation Failed</AlertTitle>
+            <AlertDescription>{automationError}</AlertDescription>
+          </Alert>
+        ) : null}
+        {automationResult ? <AutomationResults result={automationResult} /> : null}
         {nonReadyCount > 0 && result.summary.convertedReady === 0 ? (
           <p className="text-xs text-[var(--text-muted)]">
             The proceed button becomes available when at least one test case has

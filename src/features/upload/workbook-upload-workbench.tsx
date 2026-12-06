@@ -33,6 +33,10 @@ import {
   runWorkbookConversion,
   type WorkbookConversionResult,
 } from "@/services/upload/conversion-service";
+import {
+  runWorkbookAutomation,
+  type WorkbookAutomationResult,
+} from "@/services/upload/automation-service";
 import type {
   CanonicalImportField,
   ColumnMapping,
@@ -55,6 +59,10 @@ export function WorkbookUploadWorkbench() {
   );
   const [conversionResult, setConversionResult] =
     React.useState<WorkbookConversionResult | null>(null);
+  const [isAutomating, setIsAutomating] = React.useState(false);
+  const [automationError, setAutomationError] = React.useState<string | null>(null);
+  const [automationResult, setAutomationResult] =
+    React.useState<WorkbookAutomationResult | null>(null);
   const [parseError, setParseError] = React.useState<{
     message: string;
     remediation?: string;
@@ -87,6 +95,9 @@ export function WorkbookUploadWorkbench() {
     setIsConverting(false);
     setConversionError(null);
     setConversionResult(null);
+    setIsAutomating(false);
+    setAutomationError(null);
+    setAutomationResult(null);
     setParseError(null);
     setParsedWorkbook(null);
     setSelectedSheetName("");
@@ -112,12 +123,30 @@ export function WorkbookUploadWorkbench() {
     }
   }, [selectedFile]);
 
+  const handleRunAutomation = React.useCallback(async () => {
+    if (!selectedFile) return;
+    setIsAutomating(true);
+    setAutomationError(null);
+    setAutomationResult(null);
+    try {
+      setAutomationResult(await runWorkbookAutomation(selectedFile));
+    } catch (error) {
+      setAutomationError(
+        error instanceof Error ? error.message : "Workbook automation failed.",
+      );
+    } finally {
+      setIsAutomating(false);
+    }
+  }, [selectedFile]);
+
   const runFileImport = React.useCallback(async (file: File) => {
     setSelectedFile(file);
     setSelectedFileMeta({ name: file.name, size: file.size });
     setParseError(null);
     setConversionError(null);
     setConversionResult(null);
+    setAutomationError(null);
+    setAutomationResult(null);
     setParsedWorkbook(null);
     setSelectedSheetName("");
     setHeaderRowOverride(undefined);
@@ -230,7 +259,7 @@ export function WorkbookUploadWorkbench() {
     previewSectionRef.current?.scrollIntoView({ behavior: "smooth" });
   }, []);
 
-  const isParsing = parsingPhase !== "idle" || isConverting;
+  const isParsing = parsingPhase !== "idle" || isConverting || isAutomating;
   const showMappingPanel =
     manualMappingOpen ?? processingResult?.needsMappingConfirmation ?? false;
 
@@ -253,6 +282,9 @@ export function WorkbookUploadWorkbench() {
   } else if (isConverting) {
     fileCardStatus = "validating";
     fileCardDetail = "Running the server-side workbook pipeline and conversion";
+  } else if (isAutomating) {
+    fileCardStatus = "validating";
+    fileCardDetail = "Executing Playwright cases and writing workbook results";
   } else if (parseError) {
     fileCardStatus = "failed";
     fileCardDetail = parseError.message;
@@ -471,7 +503,13 @@ export function WorkbookUploadWorkbench() {
           </Card>
 
           {conversionResult ? (
-            <ConversionResultsPanel result={conversionResult} />
+            <ConversionResultsPanel
+              result={conversionResult}
+              isAutomating={isAutomating}
+              automationError={automationError}
+              automationResult={automationResult}
+              onProceedAutomation={() => void handleRunAutomation()}
+            />
           ) : null}
         </div>
       ) : null}

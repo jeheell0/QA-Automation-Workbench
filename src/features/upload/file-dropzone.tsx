@@ -162,8 +162,8 @@ export function FileDropzone({
         >
           <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
-            Your workbook is parsed locally in your browser. Its contents are
-            not uploaded to an external server.
+            Workbook preview is parsed locally. Running the pipeline uploads the
+            selected .xlsx to this application&apos;s configured backend for processing.
           </span>
         </p>
       </div>

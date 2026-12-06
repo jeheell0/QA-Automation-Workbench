@@ -1,11 +1,20 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, CheckCircle2, FileSpreadsheet, Info } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  FileSpreadsheet,
+  Info,
+  LoaderCircle,
+  WandSparkles,
+} from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { ColumnMappingPanel } from "@/features/upload/column-mapping-panel";
+import { ConversionResultsPanel } from "@/features/upload/conversion-results-panel";
 import { FileDropzone } from "@/features/upload/file-dropzone";
 import { ImportSummaryBar } from "@/features/upload/import-summary-bar";
 import { RecordDetailDialog } from "@/features/upload/record-detail-dialog";
@@ -20,6 +29,10 @@ import {
   processParsedWorksheet,
   WorkbookImportError,
 } from "@/services/upload";
+import {
+  runWorkbookConversion,
+  type WorkbookConversionResult,
+} from "@/services/upload/conversion-service";
 import type {
   CanonicalImportField,
   ColumnMapping,
@@ -36,6 +49,12 @@ export function WorkbookUploadWorkbench() {
     "idle" | "reading" | "parsing" | "validating"
   >("idle");
   const [readProgress, setReadProgress] = React.useState<number | null>(null);
+  const [isConverting, setIsConverting] = React.useState(false);
+  const [conversionError, setConversionError] = React.useState<string | null>(
+    null,
+  );
+  const [conversionResult, setConversionResult] =
+    React.useState<WorkbookConversionResult | null>(null);
   const [parseError, setParseError] = React.useState<{
     message: string;
     remediation?: string;
@@ -65,6 +84,9 @@ export function WorkbookUploadWorkbench() {
     setSelectedFileMeta(null);
     setParsingPhase("idle");
     setReadProgress(null);
+    setIsConverting(false);
+    setConversionError(null);
+    setConversionResult(null);
     setParseError(null);
     setParsedWorkbook(null);
     setSelectedSheetName("");
@@ -74,10 +96,28 @@ export function WorkbookUploadWorkbench() {
     setSelectedRecordId(null);
   }, []);
 
+  const handleRunConversion = React.useCallback(async () => {
+    if (!selectedFile) return;
+    setIsConverting(true);
+    setConversionError(null);
+    setConversionResult(null);
+    try {
+      setConversionResult(await runWorkbookConversion(selectedFile));
+    } catch (error) {
+      setConversionError(
+        error instanceof Error ? error.message : "Pipeline and conversion failed.",
+      );
+    } finally {
+      setIsConverting(false);
+    }
+  }, [selectedFile]);
+
   const runFileImport = React.useCallback(async (file: File) => {
     setSelectedFile(file);
     setSelectedFileMeta({ name: file.name, size: file.size });
     setParseError(null);
+    setConversionError(null);
+    setConversionResult(null);
     setParsedWorkbook(null);
     setSelectedSheetName("");
     setHeaderRowOverride(undefined);
@@ -190,7 +230,7 @@ export function WorkbookUploadWorkbench() {
     previewSectionRef.current?.scrollIntoView({ behavior: "smooth" });
   }, []);
 
-  const isParsing = parsingPhase !== "idle";
+  const isParsing = parsingPhase !== "idle" || isConverting;
   const showMappingPanel =
     manualMappingOpen ?? processingResult?.needsMappingConfirmation ?? false;
 
@@ -210,6 +250,9 @@ export function WorkbookUploadWorkbench() {
   } else if (parsingPhase === "validating") {
     fileCardStatus = "validating";
     fileCardDetail = "Normalizing records and validating required fields";
+  } else if (isConverting) {
+    fileCardStatus = "validating";
+    fileCardDetail = "Running the server-side workbook pipeline and conversion";
   } else if (parseError) {
     fileCardStatus = "failed";
     fileCardDetail = parseError.message;
@@ -277,6 +320,14 @@ export function WorkbookUploadWorkbench() {
               <p className="text-xs opacity-90">{parseError.remediation}</p>
             ) : null}
           </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {conversionError ? (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" aria-hidden="true" />
+          <AlertTitle>Pipeline or Conversion Failed</AlertTitle>
+          <AlertDescription>{conversionError}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -387,6 +438,41 @@ export function WorkbookUploadWorkbench() {
               onInspectRecord={setSelectedRecordId}
             />
           </div>
+
+          <Card>
+            <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">Continue to server-side pipeline and conversion</p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  The worker processes every eligible worksheet, then converts
+                  cases into READY or review statuses. Only .xlsx files are
+                  supported in this workflow.
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => void handleRunConversion()}
+                disabled={
+                  !selectedFile ||
+                  !selectedFile.name.toLocaleLowerCase().endsWith(".xlsx") ||
+                  isConverting
+                }
+              >
+                {isConverting ? (
+                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <WandSparkles aria-hidden="true" />
+                )}
+                {isConverting
+                  ? "Running Pipeline & Conversion"
+                  : "Run Pipeline & Conversion"}
+              </Button>
+            </CardContent>
+          </Card>
+
+          {conversionResult ? (
+            <ConversionResultsPanel result={conversionResult} />
+          ) : null}
         </div>
       ) : null}
 

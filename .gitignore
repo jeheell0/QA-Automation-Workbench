@@ -12,9 +12,14 @@ coverage/
 *.tsbuildinfo
 next-env.d.ts
 
-# Environment files (keep safe templates)
+# Environment files and secrets
 .env*
-!.env.example
+*.env
+
+# Playwright output
+playwright-report/
+test-results/
+blob-report/
 
 # Worker-generated artifacts
 apps/worker/artifacts/

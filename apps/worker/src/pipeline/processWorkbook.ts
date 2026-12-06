@@ -3,7 +3,7 @@ import path from "node:path";
 import { findHeaderMap, extractWorksheetCases, flagWorksheetDuplicates } from "./normalize.js";
 import type { NormalizedTestCase, PipelineSummary } from "./types.js";
 
-const EXCLUDED_SHEET_NAMES = new Set(["faqs"]);
+const EXCLUDED_SHEET_NAMES = new Set(["faqs", "terms registry"]);
 
 function addTitle(sheet: ExcelJS.Worksheet, title: string): void {
   sheet.mergeCells("A1:H1");

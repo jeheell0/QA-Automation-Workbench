@@ -2,6 +2,8 @@ import { PipelineInputSchema, InstructionCaseSchema } from "../schemas/instructi
 import { normalizePlannerOutput, planTestCase, PlannerOutputError } from "../ai/planner.js";
 import { validatePlan } from "../validators/instruction.validator.js";
 import { toPlannerInput } from "../utils/test-case.mapper.js";
+import { mapStrictBrowserCase } from "../utils/strict-browser.registry.js";
+import { PlannerResultSchema } from "../types/conversion.types.js";
 import { mapTestCaseDeterministically } from "../utils/deterministic.mapper.js";
 import type { z } from "zod";
 import type { PlannedAction, PlannedAssertion, PlannerResult } from "../types/conversion.types.js";
@@ -146,6 +148,10 @@ export async function convertPipelineData(
     throw new Error(`Invalid CONVERSION_AI_MODE '${aiMode}'. Use 'assisted' or 'disabled'.`);
   }
   const aiEnabled = aiMode === "assisted";
+  const browserMode = (process.env.CONVERSION_BROWSER_MODE ?? "legacy").trim().toLowerCase();
+  if (browserMode !== "strict" && browserMode !== "legacy") {
+    throw new Error(`Invalid CONVERSION_BROWSER_MODE '${browserMode}'. Use 'strict' or 'legacy'.`);
+  }
   let totalAiCalls = 0;
   let totalAiAssistedSteps = 0;
   let totalAiAssistedExpectedOutputs = 0;
@@ -204,7 +210,12 @@ export async function convertPipelineData(
       continue;
     }
 
-    const deterministic = mapTestCaseDeterministically(testCase);
+    // Scope the new contract to explicitly browser-only channels. Conversation,
+    // Email and other existing cases retain their legacy routing.
+    const strictBrowser = browserMode === "strict" && /^(web|browser)$/i.test(testCase.channel?.trim() ?? "");
+    const deterministic = strictBrowser
+      ? mapStrictBrowserCase(testCase)
+      : mapTestCaseDeterministically(testCase);
     totalDeterministicMappedSteps += deterministic.mappedSteps.length;
     totalUnresolvedSteps += deterministic.unresolvedSteps.length;
     totalDeterministicActions += deterministic.actions.length;
@@ -213,19 +224,24 @@ export async function convertPipelineData(
     totalStepsRequiringClarification += deterministic.stepDispositions.filter((item) => item.disposition === "NEEDS_CLARIFICATION").length;
     const needsAiForSteps = deterministic.unresolvedSteps.length > 0;
     const needsAiForExpectedOutput = Boolean(testCase.expectedOutput?.trim()) && deterministic.expectedOutputRequiresAi;
-    const shouldUseAi = aiEnabled && (needsAiForSteps || needsAiForExpectedOutput);
+    const shouldUseAi = !strictBrowser && aiEnabled && (needsAiForSteps || needsAiForExpectedOutput);
     let aiCallsForCase = 0;
     let aiAssistedExpectedOutput = false;
 
     try {
-      let plan = normalizePlannerOutput({
+      const deterministicPlan = {
         actions: deterministic.actions,
         assertions: deterministic.assertions,
         verificationRequirements: [],
         unmappableSteps: deterministic.unmappableSteps,
         clarificationQuestions: deterministic.clarificationQuestions,
         notes: deterministic.notes,
-      }, testCase.channel ?? null, "DETERMINISTIC");
+      };
+      // The strict parser already emits the execution schema. Do not run AI
+      // normalization heuristics over its output or silently rewrite it.
+      let plan = strictBrowser
+        ? PlannerResultSchema.parse(deterministicPlan)
+        : normalizePlannerOutput(deterministicPlan, testCase.channel ?? null, "DETERMINISTIC");
 
       if (shouldUseAi) {
         const plannerInput = toPlannerInput(testCase);
@@ -417,10 +433,12 @@ export async function convertPipelineData(
   const generatedAt = new Date().toISOString();
   const aiAssistedCases = caseModes.filter((item) => item.aiCalls > 0).length;
 
+  const caseModeBySource = new Map(caseModes.map(mode => [JSON.stringify([mode.sourceSheet, mode.sourceRow, mode.testCaseId]), mode]));
   return {
     instructions,
     report: {
       contractVersion: 4,
+      browserMode: browserMode === "strict" ? "STRICT_REGISTRY_V1" : "LEGACY",
       sourceFile: input.inputFile ?? null,
       sourceProcessedAt: input.processedAt ?? null,
       generatedAt,
@@ -488,7 +506,7 @@ export async function convertPipelineData(
             ai: countByMappingSource(item.assertions, "AI"),
           },
         },
-        stepMapping: caseModes.find((mode) => mode.testCaseId === item.testCaseId)?.stepDispositions ?? [],
+        stepMapping: caseModeBySource.get(JSON.stringify([item.sourceSheet, item.sourceRow, item.testCaseId]))?.stepDispositions ?? [],
         issues: item.notes,
       })),
     },

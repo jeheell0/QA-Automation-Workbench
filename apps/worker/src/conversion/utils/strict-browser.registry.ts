@@ -1,7 +1,11 @@
 /** Strict browser authoring contract v1; independent of the legacy heuristics. */
 import type { DeterministicMapping } from "./deterministic.mapper.js";
 
-type Input = { testSteps?: string | null; testData?: string | null; expectedOutput?: string | null };
+type Input = {
+  testSteps?: string | null | undefined;
+  expectedOutput?: string | null | undefined;
+  testData?: string | null | undefined;
+};
 type Item = Record<string, unknown>;
 type Locator = { strategy: "css" | "role" | "label" | "text"; value: string; name?: string; exact?: boolean };
 const quoted = '"(?:[^"\\\\\\r\\n]|\\\\["\\\\/bfnrt]|\\\\u[0-9a-fA-F]{4})*"';
@@ -71,72 +75,82 @@ type Rule = { syntax: string; pattern: RegExp; parse: (m: RegExpMatchArray, data
 const locAction = (type: string, locator: Locator, extra: Item = {}): Item => ({ type, locator, ...extra });
 /** Registry is executable: full-line patterns and builders are colocated. */
 export const STRICT_BROWSER_ACTIONS: Record<string, { method: string; rules: Rule[] }> = {
-  navigate: { method: 'page.goto', rules: [
-    { syntax: 'Navigate to the URL in Test Data', pattern: /^Navigate to the URL in Test Data$/i, parse: (_, d) => ({type:'navigate', url:url(dataValue(d,'URL'))}) },
-    { syntax: 'Navigate to URL', pattern: /^Navigate to (\S+)$/i, parse: m => ({type:'navigate', url:url(m[1]!)}) },
-  ] },
-  click: { method: 'locator.click', rules: [
-    { syntax: 'Click button "NAME"', pattern: new RegExp(`^Click (button|link|tab) (${quoted})$`, 'i'), parse: m => locAction('click',role(m[1]!,m[2]!)) },
-    { syntax: 'Click "TEXT"', pattern: new RegExp(`^Click (${quoted})$`, 'i'), parse: m => locAction('click',named('text',m[1]!)) },
-    { syntax: 'Click SELECTOR', pattern: /^Click (.+)$/i, parse: m => locAction('click',css(m[1]!)) },
-  ] },
-  fill: { method: 'locator.fill', rules: [
-    { syntax: 'Fill SELECTOR with "VALUE" / KEY from Test Data', pattern: /^Fill (.+?) with (.+)$/i, parse: (m,d) => locAction('fill',css(m[1]!),{value:fillValue(m[2]!,d)}) },
-  ] },
-  enter: { method: 'locator.fill', rules: [
-    { syntax: 'Enter "VALUE" into "LABEL" field', pattern: new RegExp(`^Enter (${quoted}) into (${quoted}) field$`, 'i'), parse: m => locAction('fill',named('label',m[2]!),{value:literal(m[1]!)}) },
-  ] },
-  select: { method: 'locator.selectOption(value)', rules: [
-    { syntax: 'Select the option with value VALUE in SELECTOR', pattern: new RegExp(`^Select the option with value (${quoted}|[A-Za-z0-9_-]+) in (.+)$`, 'i'), parse: m => { const value = m[1]!.startsWith('"') ? literal(m[1]!) : m[1]!; if(placeholder.test(value)) fail('Provide the actual option value.'); return locAction('select',css(m[2]!),{value}); } },
-  ] },
-  check: { method:'locator.check', rules:[{syntax:'Check SELECTOR',pattern:/^Check (.+)$/i,parse:m=>locAction('check',css(m[1]!))}] },
-  uncheck: { method:'locator.uncheck', rules:[{syntax:'Uncheck SELECTOR',pattern:/^Uncheck (.+)$/i,parse:m=>locAction('uncheck',css(m[1]!))}] },
-  hover: { method:'locator.hover', rules:[{syntax:'Hover over SELECTOR',pattern:/^Hover over (.+)$/i,parse:m=>locAction('hover',css(m[1]!))}] },
-  press: { method:'locator.press', rules:[{syntax:'Press KEY in SELECTOR',pattern:/^Press (Enter|Tab|Escape|Space|Backspace|Delete|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End) in (.+)$/,parse:m=>locAction('press',css(m[2]!),{key:m[1]})}] },
-  wait: { method:'locator.waitFor', rules:[{syntax:'Wait for SELECTOR to be STATE',pattern:/^Wait for (.+?) to be (visible|hidden|attached|detached)$/i,parse:m=>locAction('waitFor',css(m[1]!),{state:m[2]!.toLowerCase()})}] },
+  navigate: {
+    method: 'page.goto', rules: [
+      { syntax: 'Navigate to the URL in Test Data', pattern: /^Navigate to the URL in Test Data$/i, parse: (_, d) => ({ type: 'navigate', url: url(dataValue(d, 'URL')) }) },
+      { syntax: 'Navigate to URL', pattern: /^Navigate to (\S+)$/i, parse: m => ({ type: 'navigate', url: url(m[1]!) }) },
+    ]
+  },
+  click: {
+    method: 'locator.click', rules: [
+      { syntax: 'Click button "NAME"', pattern: new RegExp(`^Click (button|link|tab) (${quoted})$`, 'i'), parse: m => locAction('click', role(m[1]!, m[2]!)) },
+      { syntax: 'Click "TEXT"', pattern: new RegExp(`^Click (${quoted})$`, 'i'), parse: m => locAction('click', named('text', m[1]!)) },
+      { syntax: 'Click SELECTOR', pattern: /^Click (.+)$/i, parse: m => locAction('click', css(m[1]!)) },
+    ]
+  },
+  fill: {
+    method: 'locator.fill', rules: [
+      { syntax: 'Fill SELECTOR with "VALUE" / KEY from Test Data', pattern: /^Fill (.+?) with (.+)$/i, parse: (m, d) => locAction('fill', css(m[1]!), { value: fillValue(m[2]!, d) }) },
+    ]
+  },
+  enter: {
+    method: 'locator.fill', rules: [
+      { syntax: 'Enter "VALUE" into "LABEL" field', pattern: new RegExp(`^Enter (${quoted}) into (${quoted}) field$`, 'i'), parse: m => locAction('fill', named('label', m[2]!), { value: literal(m[1]!) }) },
+    ]
+  },
+  select: {
+    method: 'locator.selectOption(value)', rules: [
+      { syntax: 'Select the option with value VALUE in SELECTOR', pattern: new RegExp(`^Select the option with value (${quoted}|[A-Za-z0-9_-]+) in (.+)$`, 'i'), parse: m => { const value = m[1]!.startsWith('"') ? literal(m[1]!) : m[1]!; if (placeholder.test(value)) fail('Provide the actual option value.'); return locAction('select', css(m[2]!), { value }); } },
+    ]
+  },
+  check: { method: 'locator.check', rules: [{ syntax: 'Check SELECTOR', pattern: /^Check (.+)$/i, parse: m => locAction('check', css(m[1]!)) }] },
+  uncheck: { method: 'locator.uncheck', rules: [{ syntax: 'Uncheck SELECTOR', pattern: /^Uncheck (.+)$/i, parse: m => locAction('uncheck', css(m[1]!)) }] },
+  hover: { method: 'locator.hover', rules: [{ syntax: 'Hover over SELECTOR', pattern: /^Hover over (.+)$/i, parse: m => locAction('hover', css(m[1]!)) }] },
+  press: { method: 'locator.press', rules: [{ syntax: 'Press KEY in SELECTOR', pattern: /^Press (Enter|Tab|Escape|Space|Backspace|Delete|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End) in (.+)$/, parse: m => locAction('press', css(m[2]!), { key: m[1] }) }] },
+  wait: { method: 'locator.waitFor', rules: [{ syntax: 'Wait for SELECTOR to be STATE', pattern: /^Wait for (.+?) to be (visible|hidden|attached|detached)$/i, parse: m => locAction('waitFor', css(m[1]!), { state: m[2]!.toLowerCase() }) }] },
 };
 export const STRICT_BROWSER_ASSERTIONS: Rule[] = [
-  { syntax:'URL is URL / URL equals URL', pattern:/^URL (?:is|equals) (\S+)$/i, parse:m=>({type:'url',expected:url(m[1]!),match:'exact'}) },
-  { syntax:'URL contains URL', pattern:/^URL contains (\S+)$/i, parse:m=>({type:'url',expected:url(m[1]!),match:'contains'}) },
-  { syntax:'The text "TEXT" is displayed', pattern:new RegExp(`^The text (${quoted}) is (?:displayed|visible)$`,'i'), parse:m=>locAction('visible',named('text',m[1]!)) },
-  { syntax:'The NAME ROLE is visible', pattern:/^The ([A-Za-z0-9][A-Za-z0-9 _-]*) (heading|button|link|tab|checkbox|dialog|banner|alert) is (visible|hidden)$/i, parse:m=>locAction(m[3]!.toLowerCase(),role(m[2]!,JSON.stringify(m[1]!))) },
-  { syntax:'SELECTOR is visible|hidden|enabled|disabled', pattern:/^(.+?) is (visible|hidden|enabled|disabled)$/i, parse:m=>locAction(m[2]!.toLowerCase(),css(m[1]!)) },
-  { syntax:'SELECTOR displays "TEXT" / SUBJECT displays "TEXT"', pattern:new RegExp(`^(.+?) (displays|contains) (${quoted})$`,'i'), parse:(m,d)=>{let locator:Locator; if(keyName.test(m[1]!)) locator=css(dataValue(d,`${m[1]} selector`)); else locator=css(m[1]!); const expected=literal(m[3]!); if(!expected.length) fail('Text assertion must be nonempty.'); return locAction('text',locator,{expected,match:m[2]!.toLowerCase()==='contains'?'contains':'exact'}); } },
-  { syntax:'SELECTOR has value "VALUE"', pattern:new RegExp(`^(.+?) has value (${quoted})$`,'i'), parse:m=>locAction('value',css(m[1]!),{expected:literal(m[2]!)}) },
+  { syntax: 'URL is URL / URL equals URL', pattern: /^URL (?:is|equals) (\S+)$/i, parse: m => ({ type: 'url', expected: url(m[1]!), match: 'exact' }) },
+  { syntax: 'URL contains URL', pattern: /^URL contains (\S+)$/i, parse: m => ({ type: 'url', expected: url(m[1]!), match: 'contains' }) },
+  { syntax: 'The text "TEXT" is displayed', pattern: new RegExp(`^The text (${quoted}) is (?:displayed|visible)$`, 'i'), parse: m => locAction('visible', named('text', m[1]!)) },
+  { syntax: 'The NAME ROLE is visible', pattern: /^The ([A-Za-z0-9][A-Za-z0-9 _-]*) (heading|button|link|tab|checkbox|dialog|banner|alert) is (visible|hidden)$/i, parse: m => locAction(m[3]!.toLowerCase(), role(m[2]!, JSON.stringify(m[1]!))) },
+  { syntax: 'SELECTOR is visible|hidden|enabled|disabled', pattern: /^(.+?) is (visible|hidden|enabled|disabled)$/i, parse: m => locAction(m[2]!.toLowerCase(), css(m[1]!)) },
+  { syntax: 'SELECTOR displays "TEXT" / SUBJECT displays "TEXT"', pattern: new RegExp(`^(.+?) (displays|contains) (${quoted})$`, 'i'), parse: (m, d) => { let locator: Locator; if (keyName.test(m[1]!)) locator = css(dataValue(d, `${m[1]} selector`)); else locator = css(m[1]!); const expected = literal(m[3]!); if (!expected.length) fail('Text assertion must be nonempty.'); return locAction('text', locator, { expected, match: m[2]!.toLowerCase() === 'contains' ? 'contains' : 'exact' }); } },
+  { syntax: 'SELECTOR has value "VALUE"', pattern: new RegExp(`^(.+?) has value (${quoted})$`, 'i'), parse: m => locAction('value', css(m[1]!), { expected: literal(m[2]!) }) },
 ];
-function parseRule(rules: Rule[], line: string, data: Map<string,string>): Item {
-  for (const rule of rules) { const match=line.match(rule.pattern); if(match) return rule.parse(match,data); }
+function parseRule(rules: Rule[], line: string, data: Map<string, string>): Item {
+  for (const rule of rules) { const match = line.match(rule.pattern); if (match) return rule.parse(match, data); }
   return fail('Instruction does not match a registered syntax.');
 }
 export function mapStrictBrowserCase(input: Input): DeterministicMapping {
-  const sourceSteps=lines(input.testSteps), expectedLines=lines(input.expectedOutput);
-  const actions:Item[]=[], assertions:Item[]=[], mappedSteps:string[]=[], clarificationQuestions:string[]=[], unmappableSteps:DeterministicMapping['unmappableSteps']=[], stepDispositions:DeterministicMapping['stepDispositions']=[];
-  let data=new Map<string,string>();
-  try { data=dataMap(input.testData); } catch(e) { clarificationQuestions.push(`Test Data: ${String((e as Error).message)}`); }
-  const recordError=(sourceStep:string, reason:string)=>{unmappableSteps.push({step:sourceStep,reason}); clarificationQuestions.push(`Test Steps: ${sourceStep} — ${reason}`); stepDispositions.push({sourceStep,disposition:'NEEDS_CLARIFICATION',reason});};
-  for(const [index,sourceStep] of sourceSteps.entries()) {
+  const sourceSteps = lines(input.testSteps), expectedLines = lines(input.expectedOutput);
+  const actions: Item[] = [], assertions: Item[] = [], mappedSteps: string[] = [], clarificationQuestions: string[] = [], unmappableSteps: DeterministicMapping['unmappableSteps'] = [], stepDispositions: DeterministicMapping['stepDispositions'] = [];
+  let data = new Map<string, string>();
+  try { data = dataMap(input.testData); } catch (e) { clarificationQuestions.push(`Test Data: ${String((e as Error).message)}`); }
+  const recordError = (sourceStep: string, reason: string) => { unmappableSteps.push({ step: sourceStep, reason }); clarificationQuestions.push(`Test Steps: ${sourceStep} — ${reason}`); stepDispositions.push({ sourceStep, disposition: 'NEEDS_CLARIFICATION', reason }); };
+  for (const [index, sourceStep] of sourceSteps.entries()) {
     try {
-      const numbered=sourceStep.match(/^(\d+)\. (.+)$/);
-      if(!numbered || Number(numbered[1])!==index+1) fail(`Use consecutive numbering; expected ${index+1}. Verb ...`);
-      const body=numbered[2]!, verb=body.split(/\s+/)[0]!.toLowerCase();
-      if(!Object.hasOwn(STRICT_BROWSER_ACTIONS,verb)) fail(`Unknown or unsupported verb: ${verb}.`);
-      const action=parseRule(STRICT_BROWSER_ACTIONS[verb]!.rules,body,data);
-      actions.push({...action,description:`Registered ${verb} action from step ${index+1}.`,sourceStep,mappingSource:'DETERMINISTIC'});
-      mappedSteps.push(sourceStep); stepDispositions.push({sourceStep,disposition:'MAPPED'});
-    } catch(e) { recordError(sourceStep,(e as Error).message); }
+      const numbered = sourceStep.match(/^(\d+)\. (.+)$/);
+      if (!numbered || Number(numbered[1]) !== index + 1) fail(`Use consecutive numbering; expected ${index + 1}. Verb ...`);
+      const body = numbered[2]!, verb = body.split(/\s+/)[0]!.toLowerCase();
+      if (!Object.hasOwn(STRICT_BROWSER_ACTIONS, verb)) fail(`Unknown or unsupported verb: ${verb}.`);
+      const action = parseRule(STRICT_BROWSER_ACTIONS[verb]!.rules, body, data);
+      actions.push({ ...action, description: `Registered ${verb} action from step ${index + 1}.`, sourceStep, mappingSource: 'DETERMINISTIC' });
+      mappedSteps.push(sourceStep); stepDispositions.push({ sourceStep, disposition: 'MAPPED' });
+    } catch (e) { recordError(sourceStep, (e as Error).message); }
   }
-  if(!sourceSteps.length) clarificationQuestions.push('Provide at least one numbered Test Step.');
-  if(actions[0]?.type!=='navigate') clarificationQuestions.push('Strict browser cases must begin with Navigate (fresh browser context).');
+  if (!sourceSteps.length) clarificationQuestions.push('Provide at least one numbered Test Step.');
+  if (actions[0]?.type !== 'navigate') clarificationQuestions.push('Strict browser cases must begin with Navigate (fresh browser context).');
   // Narrow compatibility with the original Golden Input's sorting case. Both
   // named selectors must be explicitly present; no heuristic subject matching.
-  const sortPattern=/^The first product displayed is ([A-Za-z0-9][A-Za-z0-9 -]*) and its price is (\$\d+\.\d{2})\.$/;
-  for(const [index,line] of expectedLines.entries()) {
+  const sortPattern = /^The first product displayed is ([A-Za-z0-9][A-Za-z0-9 -]*) and its price is (\$\d+\.\d{2})\.$/;
+  for (const [index, line] of expectedLines.entries()) {
     try {
-      const sort=line.match(sortPattern);
-      const results=sort ? [locAction('text',css(dataValue(data,'First product name selector')),{expected:sort[1],match:'exact'}),locAction('text',css(dataValue(data,'First product price selector')),{expected:sort[2],match:'exact'})] : [parseRule(STRICT_BROWSER_ASSERTIONS,line,data)];
-      for(const item of results) assertions.push({...item,description:`Registered final assertion from Expected Output line ${index+1}.`,sourceStep:line,mappingSource:'DETERMINISTIC'});
-    } catch(e) { clarificationQuestions.push(`Expected Output line ${index+1}: ${line} — ${(e as Error).message}`); }
+      const sort = line.match(sortPattern);
+      const results = sort ? [locAction('text', css(dataValue(data, 'First product name selector')), { expected: sort[1], match: 'exact' }), locAction('text', css(dataValue(data, 'First product price selector')), { expected: sort[2], match: 'exact' })] : [parseRule(STRICT_BROWSER_ASSERTIONS, line, data)];
+      for (const item of results) assertions.push({ ...item, description: `Registered final assertion from Expected Output line ${index + 1}.`, sourceStep: line, mappingSource: 'DETERMINISTIC' });
+    } catch (e) { clarificationQuestions.push(`Expected Output line ${index + 1}: ${line} — ${(e as Error).message}`); }
   }
-  if(!expectedLines.length) clarificationQuestions.push('Provide at least one measurable final Expected Output.');
-  return {actions,assertions,mappedSteps,stepCount:sourceSteps.length,unresolvedSteps:[],expectedOutputMapped:expectedLines.length>0 && !clarificationQuestions.some(q=>q.startsWith('Expected Output')),expectedOutputRequiresAi:false,stepDispositions,notes:['Strict browser registry v1: full-line grammar; no AI-generated executable instructions.'],unmappableSteps,clarificationQuestions};
+  if (!expectedLines.length) clarificationQuestions.push('Provide at least one measurable final Expected Output.');
+  return { actions, assertions, mappedSteps, stepCount: sourceSteps.length, unresolvedSteps: [], expectedOutputMapped: expectedLines.length > 0 && !clarificationQuestions.some(q => q.startsWith('Expected Output')), expectedOutputRequiresAi: false, stepDispositions, notes: ['Strict browser registry v1: full-line grammar; no AI-generated executable instructions.'], unmappableSteps, clarificationQuestions };
 }

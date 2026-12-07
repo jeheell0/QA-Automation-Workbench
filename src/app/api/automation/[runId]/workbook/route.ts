@@ -14,30 +14,49 @@ export async function GET(_request: Request, context: RouteContext): Promise<Res
     return Response.json({ error: "Workbook not found." }, { status: 404 });
   }
 
-  const artifactRoot = path.join(
+  const artifactsRoot = path.join(
     process.cwd(),
     "apps",
     "worker",
     "artifacts",
     "workflow",
-    `web-${runId}`,
   );
   try {
-    const runDirectories = (await readdir(artifactRoot, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory() && entry.name.startsWith("run-"));
-    if (runDirectories.length !== 1) {
-      return Response.json({ error: "Workbook not found." }, { status: 404 });
+    const artifactRoots = [
+      path.join(artifactsRoot, `web-${runId}`),
+      ...(await readdir(artifactsRoot, { withFileTypes: true }))
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => path.join(artifactsRoot, entry.name, `web-${runId}`)),
+    ];
+    const workbooks: string[] = [];
+
+    for (const artifactRoot of artifactRoots) {
+      let runDirectoryNames: string[];
+      try {
+        runDirectoryNames = (await readdir(artifactRoot, { withFileTypes: true }))
+          .filter((entry) => entry.isDirectory() && entry.name.startsWith("run-"))
+          .map((entry) => entry.name);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+        throw error;
+      }
+
+      if (runDirectoryNames.length !== 1) continue;
+      const runDirectory = path.join(artifactRoot, runDirectoryNames[0]!);
+      const outputFiles = (await readdir(runDirectory))
+        .filter((name) => name.endsWith(".results.xlsx"));
+      if (outputFiles.length === 1) {
+        workbooks.push(path.join(runDirectory, outputFiles[0]!));
+      }
     }
 
-    const runDirectory = path.join(artifactRoot, runDirectories[0]!.name);
-    const workbooks = (await readdir(runDirectory))
-      .filter((name) => name.endsWith(".results.xlsx"));
     if (workbooks.length !== 1) {
       return Response.json({ error: "Workbook not found." }, { status: 404 });
     }
 
-    const workbookName = workbooks[0]!;
-    const content = await readFile(path.join(runDirectory, workbookName));
+    const workbookPath = workbooks[0]!;
+    const workbookName = path.basename(workbookPath);
+    const content = await readFile(workbookPath);
     return new Response(new Uint8Array(content), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

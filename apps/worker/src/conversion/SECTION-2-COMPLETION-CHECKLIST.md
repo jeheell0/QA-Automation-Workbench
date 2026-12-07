@@ -39,14 +39,14 @@ Then run the complete workbook pipeline and conversion. For a deterministic-only
 
 ```powershell
 $env:CONVERSION_AI_MODE = "disabled"
-npm run conversion --workspace=@playwright-automation/worker -- ".\artifacts\pipeline\Megaworld Cognigy UAT.pipeline.json"
+npm run conversion --workspace=@playwright-automation/worker -- ".\artifacts\pipeline\Megaworld Cognigy UAT\Megaworld Cognigy UAT.pipeline.json"
 ```
 
 For AI-assisted conversion:
 
 ```powershell
 $env:CONVERSION_AI_MODE = "assisted"
-npm run conversion --workspace=@playwright-automation/worker -- ".\artifacts\pipeline\Megaworld Cognigy UAT.pipeline.json"
+npm run conversion --workspace=@playwright-automation/worker -- ".\artifacts\pipeline\Megaworld Cognigy UAT\Megaworld Cognigy UAT.pipeline.json"
 ```
 
 ## Completion gate

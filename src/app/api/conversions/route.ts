@@ -1,6 +1,7 @@
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { inputArtifactDirectory } from "../../../../apps/worker/src/artifacts.ts";
 import { PlaywrightInstructionFileSchema } from "../../../../apps/worker/src/conversion/schemas/instruction.schema.ts";
 import type { ConversionStatus } from "@/services/upload/conversion-service";
 import { runWorkerCommand } from "@/services/upload/worker-command";
@@ -194,29 +195,37 @@ export async function POST(request: Request): Promise<Response> {
   const workbookPath = path.join(temporaryDirectory, "upload.xlsx");
   const temporaryPipelineDirectory = path.join(temporaryDirectory, "pipeline");
   const workerDirectory = path.join(process.cwd(), "apps", "worker");
-  const pipelineArtifactsDirectory = path.join(workerDirectory, "artifacts", "pipeline");
-  const conversionArtifactsDirectory = path.join(workerDirectory, "artifacts", "conversion");
+  const pipelineArtifactsDirectory = inputArtifactDirectory(
+    path.join(workerDirectory, "artifacts", "pipeline"),
+    safeUploadName,
+  );
+  const conversionArtifactsDirectory = inputArtifactDirectory(
+    path.join(workerDirectory, "artifacts", "conversion"),
+    safeUploadName,
+  );
+  const outputBaseName = workbookBaseName || "workbook";
   const temporaryPipelineJsonPath = path.join(temporaryPipelineDirectory, "upload.pipeline.json");
   const temporaryPipelineWorkbookPath = path.join(temporaryPipelineDirectory, "upload.pipeline.xlsx");
   const pipelineJsonPath = path.join(
     pipelineArtifactsDirectory,
-    `${workbookBaseName || "workbook"}.pipeline.json`,
+    `${outputBaseName}.pipeline.json`,
   );
   const pipelineWorkbookPath = path.join(
     pipelineArtifactsDirectory,
-    `${workbookBaseName || "workbook"}.pipeline.xlsx`,
+    `${outputBaseName}.pipeline.xlsx`,
   );
   const conversionReportPath = path.join(
     conversionArtifactsDirectory,
-    `${path.basename(pipelineJsonPath, ".pipeline.json")}.conversion-report.json`,
+    `${outputBaseName}.conversion-report.json`,
   );
   const instructionFilePath = path.join(
     conversionArtifactsDirectory,
-    `${path.basename(pipelineJsonPath, ".pipeline.json")}.playwright-instructions.json`,
+    `${outputBaseName}.playwright-instructions.json`,
   );
   const pipelineJsonArgument = `.${path.sep}${path.join(
     "artifacts",
     "pipeline",
+    path.basename(pipelineArtifactsDirectory),
     path.basename(pipelineJsonPath),
   )}`;
 
@@ -229,7 +238,7 @@ export async function POST(request: Request): Promise<Response> {
       await copyFile(temporaryPipelineWorkbookPath, pipelineWorkbookPath);
       const pipelineResult = parsePipelineResult(await readJsonFile(pipelineJsonPath));
 
-      await runWorkerCommand("conversion", [pipelineJsonArgument]);
+      await runWorkerCommand("conversion", [pipelineJsonArgument, conversionArtifactsDirectory]);
       const conversionResult = parseConversionReport(await readJsonFile(conversionReportPath));
       const instructionFile = PlaywrightInstructionFileSchema.parse(
         await readJsonFile(instructionFilePath),

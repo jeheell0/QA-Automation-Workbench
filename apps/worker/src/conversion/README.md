@@ -37,10 +37,11 @@ See `SECTION-2-COMPLETION-CHECKLIST.md` for the completion gate and `SECTION-3-E
 From the repository root:
 
 ```powershell
-npm run conversion --workspace=@playwright-automation/worker -- ".\\artifacts\\pipeline\\Megaworld Cognigy UAT.pipeline.json" --limit=1
+npm run pipeline --workspace=@playwright-automation/worker -- ".\\QA_Automation_Golden_Input_v1.xlsx"
+npm run conversion --workspace=@playwright-automation/worker -- ".\\artifacts\\pipeline\\QA_Automation_Golden_Input_v1\\QA_Automation_Golden_Input_v1.pipeline.json" --limit=1
 ```
 
-Remove `--limit=1` to process all eligible cases. The command retains the three existing output filenames. `.playwright-instructions.json` continues to use `qa-playwright-execution-v4` and contains READY cases only.
+By default, pipeline and conversion outputs are written under `artifacts/pipeline/<input-name>/` and `artifacts/conversion/<input-name>/`. Supplying an explicit output directory retains the existing behavior. Remove `--limit=1` to process all eligible cases. The command retains the three existing output filenames. `.playwright-instructions.json` continues to use `qa-playwright-execution-v4` and contains READY cases only.
 
 ## Regression tests
 

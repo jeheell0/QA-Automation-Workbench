@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { inputArtifactDirectory } from "../../../../apps/worker/src/artifacts.ts";
 import { runWorkerCommand } from "@/services/upload/worker-command";
 
 export const runtime = "nodejs";
@@ -45,9 +46,10 @@ export async function POST(request: Request): Promise<Response> {
   const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "qa-automation-"));
   const runId = randomUUID();
   const workerDirectory = path.join(process.cwd(), "apps", "worker");
-  const artifactsDirectory = path.join(workerDirectory, "artifacts", "workflow");
-  const artifactRoot = path.join(artifactsDirectory, `web-${runId}`);
+  const artifactsRoot = path.join(workerDirectory, "artifacts", "workflow");
   const workbookName = safeUploadName(upload.name);
+  const artifactsDirectory = inputArtifactDirectory(artifactsRoot, workbookName);
+  const artifactRoot = path.join(artifactsDirectory, `web-${runId}`);
   const workbookPath = path.join(temporaryDirectory, workbookName || "workbook.xlsx");
 
   try {

@@ -1,6 +1,7 @@
 import "dotenv/config";
 import path from "node:path";
 import fs from "node:fs/promises";
+import { inputArtifactDirectory } from "../artifacts.js";
 import { processWorkbook } from "./processWorkbook.js";
 
 async function main(): Promise<void> {
@@ -11,7 +12,9 @@ async function main(): Promise<void> {
 
   const resolvedInput = path.resolve(inputPath);
   await fs.access(resolvedInput);
-  const outputDirectory = path.resolve(process.argv[3] ?? "./artifacts/pipeline");
+  const outputDirectory = process.argv[3]
+    ? path.resolve(process.argv[3])
+    : inputArtifactDirectory(path.resolve("./artifacts/pipeline"), resolvedInput);
   await fs.mkdir(outputDirectory, { recursive: true });
 
   const baseName = path.basename(resolvedInput, path.extname(resolvedInput));

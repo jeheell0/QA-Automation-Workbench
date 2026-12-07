@@ -1,6 +1,7 @@
 import "dotenv/config";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { inputArtifactDirectory } from "../artifacts.js";
 import { convertPipelineData } from "./processors/conversion.processor.js";
 import { writeConversionOutputs } from "./outputs/instruction.compiler.js";
 
@@ -20,10 +21,10 @@ async function main(): Promise<void> {
 
   const inputPath = path.resolve(inputArgument);
   const raw = JSON.parse(await fs.readFile(inputPath, "utf8")) as unknown;
-
-  const outputDirectory = path.resolve(
-    positionalArguments[1] ?? "./artifacts/conversion"
-  );
+  const baseName = path.basename(inputPath).replace(/\.pipeline\.json$/i, "").replace(/\.json$/i, "");
+  const outputDirectory = positionalArguments[1]
+    ? path.resolve(positionalArguments[1])
+    : inputArtifactDirectory(path.resolve("./artifacts/conversion"), inputPath);
 
   const limitArgument = argumentsList.find((argument) =>
     argument.startsWith("--limit=")
@@ -39,8 +40,6 @@ async function main(): Promise<void> {
   ) {
     throw new Error("--limit must be a positive integer.");
   }
-  const baseName = path.basename(inputPath).replace(/\.pipeline\.json$/i, "").replace(/\.json$/i, "");
-
   const { instructions, report } = await convertPipelineData(raw, (message) => console.log(message), limit);
   const outputs = await writeConversionOutputs(outputDirectory, baseName, instructions, report);
   console.log("Data Conversion completed.");

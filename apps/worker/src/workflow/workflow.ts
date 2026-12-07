@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { inputArtifactDirectory } from "../artifacts.js";
 import { PipelineInputSchema, PlaywrightInstructionFileSchema } from "../conversion/schemas/instruction.schema.js";
 import { processWorkbook } from "../pipeline/processWorkbook.js";
 import { applyResults, embedScreenshots, prepareWorkbook, saveWorkbook, type PreparedWorkbook } from "../excel-update/update.js";
@@ -106,7 +107,9 @@ export async function runWorkflow(input: WorkflowInput) {
     const progress = input.progress ?? (() => { });
     if (path.extname(original).toLowerCase() !== ".xlsx")
         throw new Error("Only .xlsx workbooks are supported.");
-    const root = path.resolve(input.outputDir ?? "artifacts/workflow");
+    const root = path.resolve(
+        input.outputDir ?? inputArtifactDirectory(path.resolve("artifacts/workflow"), original),
+    );
     await fs.mkdir(root, { recursive: true });
     const dir = await fs.mkdtemp(path.join(root, "run-"));
     const base = path.basename(original, path.extname(original));

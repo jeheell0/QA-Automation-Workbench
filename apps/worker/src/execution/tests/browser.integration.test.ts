@@ -1,3 +1,7 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { readScreenshot } from "../screenshots.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium, type Browser } from "playwright";
@@ -10,7 +14,7 @@ const html = `<!doctype html><html><body>
 <input id="flag" type="checkbox"><button id="toggle" onclick="document.getElementById('result').hidden=false">Show</button>
 <button id="hover" onmouseover="document.getElementById('hover-result').textContent='Hovered'">Hover</button>
 <div id="message"></div><div id="hover-result"></div><div id="result" hidden data-testid="result">Success [literal]</div><button disabled id="disabled">Disabled</button>
-<span class="duplicate">A</span><span class="duplicate">B</span></body></html>`;
+<div id="toast">Your request was successfully submitted.</div><div hidden>Your request was not submitted.</div><span class="duplicate">A</span><span class="duplicate">B</span></body></html>`;
 const loc = (value: string) => ({ strategy: "css" as const, value });
 const actionMeta = { description: "Fixture action", sourceStep: "Fixture source", mappingSource: "DETERMINISTIC" as const };
 const assertionMeta = { description: "Fixture assertion", mappingSource: "DETERMINISTIC" as const };
@@ -63,6 +67,24 @@ test("real Chromium executes all nine v4 actions and seven browser assertions; e
         const actionError = await executeAttempt(fixtureBrowser, { ...item, actions: [actions[0]!, { ...actionMeta, type: "click", locator: loc("#missing") }] }, 1, { ...options, timeout: 300 });
         assert.equal(actionError.status, "ERROR");
         assert.match(actionError.actions[1]!.detail, /timed out/);
+        const expected = "Your request was successfully submitted";
+        const toast = { strategy: "text" as const, value: expected, exact: true };
+        const message = await executeAttempt(fixtureBrowser, { ...item, assertions: [
+            { ...assertionMeta, type: "visible", locator: toast },
+            { ...assertionMeta, type: "text", locator: toast, expected, match: "exact" },
+        ] }, 1, options);
+        assert.equal(message.status, "PASS", JSON.stringify(message));
+        const hidden = await executeAttempt(fixtureBrowser, { ...item, assertions: [
+            { ...assertionMeta, type: "visible", locator: { ...toast, value: "Your request was not submitted" } },
+        ] }, 1, options);
+        assert.equal(hidden.status, "FAIL", JSON.stringify(hidden));
+        const dir = await fs.mkdtemp(path.join(os.tmpdir(), "qa-browser-shot-"));
+        try {
+            const evidence = await executeAttempt(fixtureBrowser, item, 1, {...options, screenshotDirectory: dir});
+            assert.equal(evidence.status, "PASS");
+            assert.ok(evidence.screenshot, evidence.screenshotIssue);
+            assert.ok((await readScreenshot(dir,item,evidence.screenshot!)).length > 100);
+        } finally { await fs.rm(dir,{recursive:true,force:true}); }
         assert.equal(browser.contexts().length, 0);
     }
     finally {

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { PipelineInputSchema, PlaywrightInstructionFileSchema } from "../conversion/schemas/instruction.schema.js";
 import { processWorkbook } from "../pipeline/processWorkbook.js";
-import { applyResults, prepareWorkbook, saveWorkbook, type PreparedWorkbook } from "../excel-update/update.js";
+import { applyResults, embedScreenshots, prepareWorkbook, saveWorkbook, type PreparedWorkbook } from "../excel-update/update.js";
 import { runBrowserCases, optionsFromEnv, type InstructionCase } from "../execution/runner.js";
 import { alreadyPassed, blocked, indexBySource, sourceKey, type CaseResult } from "../execution/results.js";
 const ReportSchema = z.object({ contractVersion: z.literal(4), sourceFile: z.string().nullable().optional(), sourceProcessedAt: z.string().nullable().optional(), cases: z.array(z.object({ sourceSheet: z.string().min(1), sourceRow: z.number().int().positive(), testCaseId: z.string().min(1), status: z.enum(["READY", "NEEDS_CLARIFICATION", "UNSUPPORTED", "INVALID", "CONVERSION_ERROR"]), issues: z.array(z.string()).optional(), clarificationQuestions: z.array(z.string()).optional() })) });
@@ -47,7 +47,9 @@ function validateHandoff(prepared: PreparedWorkbook, pipeline: Pipeline, plans: 
 async function finish(prepared: PreparedWorkbook, pipeline: Pipeline, plans: InstructionCase[], report: Report, dir: string, snapshot: string, base: string, sourceSha256: string, progress: (message: string) => void) {
     validateHandoff(prepared, pipeline, plans, report); // No browser actions before all row checks pass.
     const reportMap = indexBySource(report.cases);
-    const executed = await runBrowserCases(plans, optionsFromEnv(), progress);
+    const screenshotDirectory = path.join(dir, "screenshots");
+    await fs.mkdir(screenshotDirectory, { mode: 0o700 });
+    const executed = await runBrowserCases(plans, { ...optionsFromEnv(), screenshotDirectory }, progress);
     const runMap = indexBySource(executed);
     const results: CaseResult[] = prepared.cases.map(c => {
         const key = sourceKey(c);
@@ -70,10 +72,12 @@ async function finish(prepared: PreparedWorkbook, pipeline: Pipeline, plans: Ins
         throw new Error("Source snapshot changed during execution; refusing writeback.");
     await writeJson(resultPath, { version: 1, contract: "qa-execution-results-v1", sourceSha256, generatedAt: new Date().toISOString(), counts, alreadyPassed: results.filter(c => c.disposition === "ALREADY_PASSED").length, cases: results });
     applyResults(prepared, results);
+    await embedScreenshots(prepared, results, screenshotDirectory);
     await saveWorkbook(prepared, output);
     return { outputWorkbook: output, executionResults: resultPath, counts, alreadyPassed: results.filter(c => c.disposition === "ALREADY_PASSED").length };
 }
-const WritebackSchema = z.object({ version: z.literal(1), contract: z.literal("qa-execution-results-v1"), sourceSha256: z.string().regex(/^[a-f0-9]{64}$/), cases: z.array(z.object({ testCaseId: z.string().min(1), sourceSheet: z.string().min(1), sourceRow: z.number().int().positive(), status: z.enum(["PASS", "FAIL", "FLAKY", "CANNOT RUN"]), disposition: z.enum(["EXECUTED", "PREFLIGHT_BLOCKED", "CONVERSION_BLOCKED", "PIPELINE_BLOCKED", "NOT_SELECTED", "ALREADY_PASSED"]), actualResult: z.string(), remarks: z.string() })) });
+const ScreenshotSchema = z.object({ attempt: z.union([z.literal(1), z.literal(2), z.literal(3)]), status: z.enum(["PASS", "FAIL", "ERROR"]), filename: z.string().min(1), sha256: z.string().regex(/^[a-f0-9]{64}$/) });
+const WritebackSchema = z.object({ version: z.literal(1), contract: z.literal("qa-execution-results-v1"), sourceSha256: z.string().regex(/^[a-f0-9]{64}$/), cases: z.array(z.object({ testCaseId: z.string().min(1), sourceSheet: z.string().min(1), sourceRow: z.number().int().positive(), status: z.enum(["PASS", "FAIL", "FLAKY", "CANNOT RUN"]), disposition: z.enum(["EXECUTED", "PREFLIGHT_BLOCKED", "CONVERSION_BLOCKED", "PIPELINE_BLOCKED", "NOT_SELECTED", "ALREADY_PASSED"]), actualResult: z.string(), remarks: z.string(), screenshots: z.array(ScreenshotSchema).max(3).optional(), screenshotWarnings: z.array(z.string()).optional() })) });
 export async function writeback(original: string, resultFile: string, output: string): Promise<string> {
     if (path.extname(original).toLowerCase() !== ".xlsx" || path.extname(output).toLowerCase() !== ".xlsx")
         throw new Error("Only .xlsx workbooks are supported.");
@@ -83,6 +87,7 @@ export async function writeback(original: string, resultFile: string, output: st
         throw new Error("Workbook hash does not match the execution result source snapshot.");
     const prepared = await prepareWorkbook(source);
     applyResults(prepared, result.cases);
+    await embedScreenshots(prepared, result.cases, path.join(path.dirname(path.resolve(resultFile)), "screenshots"));
     await saveWorkbook(prepared, path.resolve(output));
     return path.resolve(output);
 }

@@ -1,3 +1,4 @@
+import { messagePattern } from "./message-match.js";
 import type { Page, Locator as PWLocator } from "playwright";
 import type { Locator, PlannedAction, PlannedAssertion } from "../conversion/types/conversion.types.js";
 export const BROWSER_ACTIONS = new Set(["navigate", "click", "fill", "select", "check", "uncheck", "press", "hover", "waitFor"]);
@@ -66,6 +67,121 @@ const normalizeText = (s: string) => s.replace(/[\u200b\u00ad]/g, "").replace(/\
 export function matches(actual: string, expected: string, mode: "exact" | "contains"): boolean {
     return mode === "exact" ? actual === expected : actual.includes(expected);
 }
+// This source is fixed, trusted code, not generated from workbook or page text.
+// Playwright serializes functions into Chromium. TSX/esbuild can inject __name
+// or other module helpers into nested callback functions; those helpers are
+// absent in the browser. Compile a plain JavaScript function from a static
+// literal once, and pass the expected message as a separate serialized argument.
+interface MessageScanArgs { source: string; flags: string; captureText: boolean }
+interface MessageScanResult { count: number; observed?: string; notifications: string[] }
+const scanRenderedMessage = new Function("elements", "args", String.raw`
+        const regex = new RegExp(args.source, args.flags);
+        const clean = (text) => text.replace(/[\u200b\u00ad\u2060\ufeff]/g, "").replace(/\s+/g, " ").trim();
+        const visibleStyle = (el) => {
+            for (let current = el; current;) {
+                const style = getComputedStyle(current);
+                if (style.display === "none" || style.visibility !== "visible" || Number(style.opacity) === 0 || style.contentVisibility === "hidden") return false;
+                // Typical visually-hidden assistive text should not count as UI proof.
+                if (style.clip !== "auto" || style.clipPath === "inset(50%)") return false;
+                const root = current.getRootNode();
+                current = current.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+            }
+            return true;
+        };
+        const visible = (el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0 && visibleStyle(el);
+        };
+        // innerText excludes display:none but includes opacity:0 and clipped
+        // descendants. A visible wrapper alone is not evidence of visible text.
+        const hasVisibleText = (el) => {
+            const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            let hasVisible = false;
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                if (!clean(node.textContent ?? "") || !node.parentElement) continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const rendered = Array.from(range.getClientRects()).some(r => r.width > 0 && r.height > 0);
+                if (!rendered) continue;
+                if (!visibleStyle(node.parentElement)) {
+                    // visibility:hidden is already omitted by innerText; opacity
+                    // and clipping are not. Reject those ambiguous containers.
+                    if (getComputedStyle(node.parentElement).visibility === "visible") return false;
+                    continue;
+                }
+                hasVisible = true;
+            }
+            return hasVisible;
+        };
+        const notificationSelector = '[role="alert"], [role="status"], [aria-live="polite"], [aria-live="assertive"]';
+        const notificationText = (el, text) => {
+            if (!el.matches(notificationSelector)) return text;
+            // Ignore only a real trailing dismiss button/glyph, not arbitrary
+            // suffixes, error descriptions or other content.
+            const last = Array.from(el.querySelectorAll('button, [role="button"]')).slice(-1)[0];
+            if (last instanceof HTMLElement) {
+                const label = clean(last.innerText ?? "");
+                if (/^(?:Close|Dismiss|×|✕|✖)$/i.test(label) && text.endsWith(" " + label)) return text.slice(0, -(label.length + 1));
+            }
+            return text.replace(/\s+[×✕✖]$/, "");
+        };
+        const matches = [];
+        const notifications = [];
+        for (const element of elements) {
+            if (!(element instanceof HTMLElement) || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|INPUT|TEXTAREA|SELECT|OPTION)$/.test(element.tagName)) continue;
+            // Bound work on large containers, but do not filter based on textContent:
+            // adjacent block elements and hidden descendants can change rendered text.
+            if (!visible(element)) continue;
+            const text = clean(element.innerText ?? "");
+            if (!text || text.length > 500) continue;
+            const notification = element.matches(notificationSelector);
+            if (args.captureText && notification && notifications.length < 3) notifications.push(text.slice(0, 300));
+            // A dismiss glyph may be part of a toast's rendered text. Only remove
+            // the glyph on explicit notification containers, never other words.
+            const candidate = notificationText(element, text);
+            if (!regex.test(candidate) || !hasVisibleText(element)) continue;
+            // Do not accept a matching child fragment inside a contradictory
+            // alert/status message. An aria-live region may group many toasts.
+            const enclosing = element.closest('[role="alert"], [role="status"]');
+            if (enclosing instanceof HTMLElement && enclosing !== element && !regex.test(notificationText(enclosing, clean(enclosing.innerText)))) continue;
+            matches.push({ el: element, text: candidate });
+        }
+        // A single message nested in wrappers is still one observation.
+        const smallest = matches.filter(a => !matches.some(b => a !== b && a.el.contains(b.el)));
+        return { count: smallest.length, observed: args.captureText ? smallest[0]?.text : undefined, notifications };
+`) as (elements: Element[], args: MessageScanArgs) => MessageScanResult;
+export const RENDERED_MESSAGE_VERSION = "Rendered UI message v3";
+
+// Categorize browser-evaluation failures without leaking page content, URLs,
+// credentials or raw Playwright call logs into the exported workbook.
+export function renderedScanErrorKind(error: unknown): string {
+    const message = error instanceof Error ? error.message : "";
+    if (/__name|__publicField|__awaiter|__spreadValues|__spreadProps|__defProp|not well-serializable/i.test(message)) return "browser callback serialization/helper failure";
+    if (/ReferenceError/i.test(message)) return "browser callback reference error";
+    if (/TypeError/i.test(message)) return "browser callback type error";
+    if (/SyntaxError/i.test(message)) return "browser callback syntax error";
+    if (/timeout|timed out/i.test(message)) return "browser observation timed out";
+    if (/target.*closed|browser.*closed|crash/i.test(message)) return "browser/page closed or crashed";
+    if (/Execution context was destroyed|Cannot find context with specified id|because of a navigation|Unable to adopt element handle from a different document/i.test(message)) return "document changed during observation";
+    return "browser evaluation failed";
+}
+async function observeMessage(page: Page, pattern: RegExp, expected: string, captureText: boolean): Promise<Observation> {
+    let result: MessageScanResult;
+    try {
+        result = await page.locator("body, body *").evaluateAll(scanRenderedMessage, { source: pattern.source, flags: pattern.flags, captureText });
+    } catch (error) {
+        const kind = renderedScanErrorKind(error);
+        // Preserve the existing bounded retry for transient navigation failures.
+        if (kind === "document changed during observation") throw error;
+        // A runtime failure must never be treated as a successful assertion.
+        throw new Error(`${RENDERED_MESSAGE_VERSION}: ${kind}.`, { cause: error });
+    }
+    if (!result || !Number.isInteger(result.count) || !Array.isArray(result.notifications)) throw new Error(`${RENDERED_MESSAGE_VERSION}: invalid browser observation result.`);
+    const version = RENDERED_MESSAGE_VERSION;
+    if (result.count > 1) throw new Error("Assertion locator matched more than one element.");
+    if (result.count === 1) return { passed: true, detail: `${version}: visible complete message matched.${captureText ? ` Observed ${JSON.stringify(result.observed)}, expected ${JSON.stringify(expected)}.` : ""}` };
+    return { passed: false, detail: `${version}: no visible equivalent message observed.${captureText ? ` Expected ${JSON.stringify(expected)}; visible notification candidates ${JSON.stringify(result.notifications)}.` : ""}` };
+}
 // Explicit evidence polling keeps assertion mismatch separate from browser/locator exceptions.
 // Text/value/URL are not printed in the result by default (they may contain credentials or PII).
 export async function observe(page: Page, assertion: PlannedAssertion, timeout: number, captureText = false): Promise<Observation> {
@@ -75,6 +191,12 @@ export async function observe(page: Page, assertion: PlannedAssertion, timeout: 
         return compare(page.url(), assertion.expected, assertion.match, "URL");
     if (!('locator' in assertion))
         throw new Error("Assertion requires an unavailable adapter.");
+    // Only positive, exact, self-describing text assertions qualify. Action,
+    // negative, CSS, role, URL and value semantics remain unchanged.
+    const prose = assertion.locator.strategy === "text" && assertion.locator.exact === true &&
+        (assertion.type === "visible" || (assertion.type === "text" && assertion.match === "exact" && assertion.expected === assertion.locator.value))
+        ? messagePattern(assertion.locator.value) : undefined;
+    if (prose) return observeMessage(page, prose, assertion.locator.value, captureText);
     const target = resolveLocator(page, assertion.locator);
     const count = await target.count();
     if (count > 1)
@@ -98,7 +220,9 @@ export async function observe(page: Page, assertion: PlannedAssertion, timeout: 
             const v = await target.isDisabled({ timeout });
             return observation(v, `Element disabled: ${v}.`);
         }
-        case "text": return compare(normalizeText((await target.textContent({ timeout })) ?? ""), normalizeText(assertion.expected), assertion.match, "Text");
+        case "text": {
+            return compare(normalizeText((await target.textContent({ timeout })) ?? ""), normalizeText(assertion.expected), assertion.match, "Text");
+        }
         case "value": return compare(await target.inputValue({ timeout }), assertion.expected, "exact", "Input value");
         default: throw new Error("Unsupported browser assertion.");
     }
@@ -106,13 +230,17 @@ export async function observe(page: Page, assertion: PlannedAssertion, timeout: 
 export async function runAssertion(page: Page, assertion: PlannedAssertion, timeout: number, captureText = false): Promise<Observation> {
     const deadline = Date.now() + timeout;
     let result: Observation;
-    do {
-        // Do not give a real browser RPC a 1 ms timeout at the polling boundary.
-        // A final in-flight read can extend the nominal assertion budget by <100 ms.
-        result = await observe(page, assertion, Math.max(100, deadline - Date.now()), captureText);
-        if (result.passed || Date.now() >= deadline)
-            return result;
+    for (;;) {
+        try {
+            result = await observe(page, assertion, Math.max(100, deadline - Date.now()), captureText);
+        } catch (error) {
+            // A form submit can replace the document during a DOM observation.
+            // Retry only known transient navigation errors, not ambiguity/crashes.
+            const message = error instanceof Error ? error.message : "";
+            if (!/Execution context was destroyed|Cannot find context with specified id|because of a navigation|Unable to adopt element handle from a different document/i.test(message) || page.isClosed()) throw error;
+            result = { passed: false, detail: "Document changed during assertion observation." };
+        }
+        if (result.passed || Date.now() >= deadline) return result;
         await new Promise<void>(resolve => setTimeout(resolve, Math.min(50, Math.max(1, deadline - Date.now()))));
-    } while (Date.now() < deadline);
-    return result;
+    }
 }

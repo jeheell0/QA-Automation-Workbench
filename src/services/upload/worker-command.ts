@@ -5,6 +5,7 @@ import path from "node:path";
 export async function runWorkerCommand(
   script: "pipeline" | "conversion" | "workflow",
   argumentsList: string[],
+  envOverrides?: Record<string, string>,
 ): Promise<void> {
   const npmExecPath = process.env.npm_execpath
     ?? (process.platform === "win32" ? findNpmCliPath() : undefined);
@@ -29,7 +30,10 @@ export async function runWorkerCommand(
   await new Promise<void>((resolve, reject) => {
     const child = spawn(command, commandArguments, {
       cwd: process.cwd(),
-      env: process.env,
+      env: {
+        ...process.env,
+        ...envOverrides,
+      },
       stdio: "inherit",
       shell: false,
     });

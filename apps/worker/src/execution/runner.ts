@@ -1,7 +1,8 @@
+import { capturePage, saveScreenshot, retainScreenshots } from "./screenshots.js";
 import type { Browser, BrowserContext, Page } from "playwright";
 import type { z } from "zod";
 import type { InstructionCaseSchema } from "../conversion/schemas/instruction.schema.js";
-import { assertApprovedUrl, BROWSER_ACTIONS, BROWSER_ASSERTIONS, runAction, runAssertion } from "./browser.js";
+import { assertApprovedUrl, BROWSER_ACTIONS, BROWSER_ASSERTIONS, runAction, runAssertion, RENDERED_MESSAGE_VERSION } from "./browser.js";
 import { blocked, identity, summarize, type AttemptResult, type CaseResult } from "./results.js";
 export type InstructionCase = z.infer<typeof InstructionCaseSchema>;
 export interface RunnerOptions {
@@ -12,6 +13,7 @@ export interface RunnerOptions {
     storageState?: string;
     captureText: boolean;
     allowRepeat: boolean;
+    screenshotDirectory?: string;
 }
 export function optionsFromEnv(env: NodeJS.ProcessEnv = process.env): RunnerOptions {
     const origins = new Set((env.QA_ALLOWED_ORIGINS ?? "").split(",").map(s => s.trim()).filter(Boolean).map(s => {
@@ -22,7 +24,7 @@ export function optionsFromEnv(env: NodeJS.ProcessEnv = process.env): RunnerOpti
     }));
     const timeout = (name: string, fallback: number) => { const v = Number(env[name] ?? fallback); if (!Number.isInteger(v) || v < 100 || v > 120000)
         throw new Error(`${name} must be 100–120000 milliseconds.`); return v; };
-    return { origins, timeout: timeout("QA_ACTION_TIMEOUT_MS", 15000), assertionTimeout: timeout("QA_ASSERTION_TIMEOUT_MS", 5000), headless: env.QA_HEADLESS !== "false", ...(env.QA_STORAGE_STATE ? { storageState: env.QA_STORAGE_STATE } : {}), captureText: env.QA_CAPTURE_OBSERVED_TEXT === "1", allowRepeat: env.QA_ALLOW_REPEAT === "1" };
+    return { origins, timeout: timeout("QA_ACTION_TIMEOUT_MS", 15000), assertionTimeout: timeout("QA_ASSERTION_TIMEOUT_MS", 10000), headless: env.QA_HEADLESS !== "false", ...(env.QA_STORAGE_STATE ? { storageState: env.QA_STORAGE_STATE } : {}), captureText: env.QA_CAPTURE_OBSERVED_TEXT === "1", allowRepeat: env.QA_ALLOW_REPEAT === "1" };
 }
 export function preflight(item: InstructionCase, options: RunnerOptions): string | null {
     if (item.status !== "READY" || item.defaultAssertionApplied !== false || item.verificationRequirements.length || item.unmappableSteps.length || item.clarificationQuestions.length)
@@ -53,8 +55,10 @@ export function preflight(item: InstructionCase, options: RunnerOptions): string
     return null;
 }
 // Error output is deliberately limited; raw Playwright logs may contain secrets and input values.
-function errorKind(error: unknown): string {
+export function errorKind(error: unknown): string {
     const message = error instanceof Error ? error.message : "";
+    if (message.startsWith(`${RENDERED_MESSAGE_VERSION}: `)) return message;
+    if (/Multiple pages are not supported/i.test(message)) return "Multiple browser pages are not supported by the current adapter.";
     if (/strict mode violation|more than one element/i.test(message))
         return "Ambiguous locator (multiple matches).";
     if (/timeout|timed out/i.test(message))
@@ -127,6 +131,18 @@ export async function executeAttempt(browser: Browser, item: InstructionCase, at
         result.errors.push(errorKind(error));
     }
     finally {
+        let screenshot: Buffer | undefined;
+        if (options.screenshotDirectory) {
+            try {
+                // Never capture an unapproved page or a closed/crashed browser.
+                checkPage();
+                screenshot = await capturePage(page!, options.timeout);
+                checkPage();
+            } catch {
+                screenshot = undefined;
+                result.screenshotIssue = "Screenshot unavailable: page invalid, closed, or capture failed.";
+            }
+        }
         if (context)
             try {
                 await context.close();
@@ -135,6 +151,10 @@ export async function executeAttempt(browser: Browser, item: InstructionCase, at
                 result.status = "ERROR";
                 result.errors.push("Browser context cleanup failed.");
             }
+        if (screenshot && options.screenshotDirectory) {
+            try { result.screenshot = await saveScreenshot(options.screenshotDirectory, result, screenshot); }
+            catch { result.screenshotIssue = "Screenshot could not be saved."; }
+        }
         result.finishedAt = new Date().toISOString();
     }
     return result;
@@ -176,7 +196,9 @@ export async function runBrowserCases(items: readonly InstructionCase[], options
                 if (result.status === "ERROR")
                     break;
             }
-            results.push(summarize(item, attempts));
+            const summary = summarize(item, attempts);
+            if (options.screenshotDirectory) await retainScreenshots(options.screenshotDirectory, summary);
+            results.push(summary);
         }
     }
     finally {

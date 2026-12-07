@@ -1,3 +1,4 @@
+import type { ScreenshotEvidence } from "./screenshots.js";
 export interface SourceIdentity {
     testCaseId: string;
     sourceSheet: string;
@@ -20,10 +21,14 @@ export interface AttemptResult extends SourceIdentity {
     assertions: StepResult[];
     runtime: Record<string, unknown>;
     errors: string[];
+    screenshot?: ScreenshotEvidence;
+    screenshotIssue?: string;
 }
 export interface CaseResult extends SourceIdentity {
     status: CaseStatus;
     attempts: AttemptResult[];
+    screenshots?: ScreenshotEvidence[] | undefined;
+    screenshotWarnings?: string[] | undefined;
     actualResult: string;
     remarks: string;
     disposition: "EXECUTED" | "PREFLIGHT_BLOCKED" | "CONVERSION_BLOCKED" | "PIPELINE_BLOCKED" | "NOT_SELECTED" | "ALREADY_PASSED";

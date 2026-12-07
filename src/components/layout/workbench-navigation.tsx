@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileSpreadsheet, History, LayoutDashboard, LogIn } from "lucide-react";
+import {
+  FileSpreadsheet,
+  History,
+  LayoutDashboard,
+  LogIn,
+  ShieldCheck,
+} from "lucide-react";
+import { useAuthSession } from "@/features/auth/auth-context";
 import { APP_ROUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +47,14 @@ export const WORKBENCH_NAV_ITEMS: readonly NavItem[] = [
   },
 ] as const;
 
+const ADMIN_NAV_ITEMS: readonly NavItem[] = [
+  {
+    href: "/admin",
+    label: "Admin Dashboard",
+    icon: ShieldCheck,
+  },
+];
+
 export interface WorkbenchNavigationProps {
   orientation?: "horizontal" | "vertical";
   onNavigate?: () => void;
@@ -52,6 +67,11 @@ export function WorkbenchNavigation({
   className,
 }: WorkbenchNavigationProps) {
   const pathname = usePathname();
+  const { session } = useAuthSession();
+  const navItems =
+    session.status === "authenticated" && session.user.role === "admin"
+      ? ADMIN_NAV_ITEMS
+      : WORKBENCH_NAV_ITEMS;
   const isVertical = orientation === "vertical";
 
   return (
@@ -62,7 +82,7 @@ export function WorkbenchNavigation({
         className,
       )}
     >
-      {WORKBENCH_NAV_ITEMS.map((item) => {
+      {navItems.map((item) => {
         const isActive = item.matchPrefix
           ? pathname === item.href || pathname.startsWith(`${item.href}/`)
           : pathname === item.href;

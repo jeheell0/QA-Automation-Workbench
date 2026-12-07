@@ -2,6 +2,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promi
 import os from "node:os";
 import path from "node:path";
 import { PlaywrightInstructionFileSchema } from "../../../../apps/worker/src/conversion/schemas/instruction.schema.ts";
+import { isLocalDemoAuthEnabled } from "@/lib/env";
 import type { ConversionStatus } from "@/services/upload/conversion-service";
 import { runWorkerCommand } from "@/services/upload/worker-command";
 
@@ -159,6 +160,13 @@ function withArtifactLock<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (isLocalDemoAuthEnabled()) {
+    return Response.json(
+      { error: "Workbook conversion is disabled for local demo accounts." },
+      { status: 403 },
+    );
+  }
+
   const formData = await request.formData();
   const upload = formData.get("workbook");
 

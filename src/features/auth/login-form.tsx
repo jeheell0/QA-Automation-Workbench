@@ -2,12 +2,10 @@
 
 import * as React from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -28,8 +26,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuthSession } from "@/features/auth/auth-context";
-import { APP_ROUTES } from "@/lib/constants";
+import { getAuthServiceConfig } from "@/lib/env";
 import { authService, validateSignInCredentials } from "@/services/auth";
+import { LOCAL_DEMO_ACCOUNTS } from "@/services/auth/auth-service";
 import type { AuthErrorCode } from "@/types";
 
 type SubmissionFeedback =
@@ -50,6 +49,7 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const { session, setAuthenticatedUser } = useAuthSession();
 
+  const isLocalDemoMode = getAuthServiceConfig().isLocalDemoMode;
   const isConfigured = authService.isConfigured();
   const identifierMode = authService.getIdentifierMode();
 
@@ -73,6 +73,14 @@ export function LoginForm() {
   const sessionExpiredFromQuery =
     searchParams.get("reason") === "session-expired";
   const nextPath = searchParams.get("next");
+
+  React.useEffect(() => {
+    if (session.status === "authenticated") {
+      router.replace(
+        session.user.role === "admin" ? "/admin" : "/dashboard",
+      );
+    }
+  }, [router, session]);
 
   const showSessionExpiredNotice =
     !feedback &&
@@ -137,7 +145,7 @@ export function LoginForm() {
         setFeedback({
           kind: "success",
           title: "Signed in",
-          message: `Authenticated as ${result.user.displayName || result.user.identifier}. Redirecting to workbench...`,
+          message: `Authenticated as ${result.user.displayName || result.user.identifier}. Redirecting to your dashboard...`,
         });
         router.push(result.redirectTo);
         return;
@@ -204,7 +212,11 @@ export function LoginForm() {
           </div>
 
           <Badge variant={isConfigured ? "emerald" : "gold"}>
-            {isConfigured ? "Auth Endpoint Configured" : "Setup Required"}
+            {isLocalDemoMode
+              ? "Local Demo Mode"
+              : isConfigured
+                ? "Auth Endpoint Configured"
+                : "Setup Required"}
           </Badge>
         </div>
 
@@ -219,6 +231,25 @@ export function LoginForm() {
       </CardHeader>
 
       <CardContent className="space-y-4">
+        {isLocalDemoMode ? (
+          <Alert variant="warning">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            <AlertTitle>Local demo accounts</AlertTitle>
+            <AlertDescription>
+              <p className="mb-2">
+                No database is used. These temporary accounts are for local
+                preview only:
+              </p>
+              {LOCAL_DEMO_ACCOUNTS.map(({ password: demoPassword, user }) => (
+                <p key={user.id}>
+                  {user.role === "admin" ? "Admin" : "User"}:{" "}
+                  <code>{user.identifier}</code> / <code>{demoPassword}</code>
+                </p>
+              ))}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {showSessionExpiredNotice ? (
           <Alert variant="warning">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
@@ -358,13 +389,6 @@ export function LoginForm() {
       </CardContent>
 
       <CardFooter className="flex-col gap-3">
-        <Button type="button" variant="outline" className="w-full" asChild>
-          <Link href={APP_ROUTES.dashboard}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Return to Workbench
-          </Link>
-        </Button>
-
         {!isConfigured ? (
           <p className="text-center text-xs text-[var(--text-muted)]">
             Authentication endpoint not yet connected. Configure{" "}

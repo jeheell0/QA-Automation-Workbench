@@ -1,5 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { isLocalDemoAuthEnabled } from "@/lib/env";
 import { isValidAutomationRunId } from "@/services/upload/automation-artifacts";
 
 export const runtime = "nodejs";
@@ -9,6 +10,13 @@ interface RouteContext {
 }
 
 export async function GET(_request: Request, context: RouteContext): Promise<Response> {
+  if (isLocalDemoAuthEnabled()) {
+    return Response.json(
+      { error: "Workbook downloads are disabled for local demo accounts." },
+      { status: 403 },
+    );
+  }
+
   const { runId } = await context.params;
   if (!isValidAutomationRunId(runId)) {
     return Response.json({ error: "Workbook not found." }, { status: 404 });

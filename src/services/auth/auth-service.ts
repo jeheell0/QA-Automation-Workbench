@@ -30,9 +30,52 @@ export const DEFAULT_AUTH_ENDPOINTS: AuthApiEndpoints = {
 
 export interface CreateAuthServiceOptions {
   baseUrl?: string;
+  localDemoMode?: boolean;
   identifierMode?: AuthIdentifierMode;
   endpoints?: Partial<AuthApiEndpoints>;
   fetchFn?: typeof fetch;
+}
+
+interface LocalDemoAccount {
+  password: string;
+  user: AuthUser;
+}
+
+export const LOCAL_DEMO_ACCOUNTS: readonly LocalDemoAccount[] = [
+  {
+    password: "AdminDemo123!",
+    user: {
+      id: "local-admin",
+      identifier: "admin@example.com",
+      email: "admin@example.com",
+      displayName: "Demo Administrator",
+      role: "admin",
+    },
+  },
+  {
+    password: "UserDemo123!",
+    user: {
+      id: "local-user",
+      identifier: "user@example.com",
+      email: "user@example.com",
+      displayName: "Demo User",
+      role: "user",
+    },
+  },
+];
+
+const LOCAL_DEMO_SESSION_KEY = "qa-workbench-local-demo-user";
+
+function getLocalDemoUser(): AuthUser | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  const userId = window.sessionStorage.getItem(LOCAL_DEMO_SESSION_KEY);
+  const account = LOCAL_DEMO_ACCOUNTS.find(({ user }) => user.id === userId);
+  if (!account && userId) {
+    window.sessionStorage.removeItem(LOCAL_DEMO_SESSION_KEY);
+  }
+  return account?.user ?? null;
 }
 
 function parseAuthUser(candidate: unknown): AuthUser | null {
@@ -80,13 +123,15 @@ async function safeParseJson(
  * Creates a frontend authentication adapter ready to connect to a backend
  * authentication service via HttpOnly session cookies (`credentials: "include"`).
  *
- * When `baseUrl` is not configured, no credentials are accepted and no fake
- * authentication success is ever returned.
+ * Local dummy accounts are enabled only for development previews; otherwise
+ * an unconfigured endpoint accepts no sign-in.
  */
 export function createAuthService(
   options?: CreateAuthServiceOptions,
 ): AuthService {
   const normalizedBaseUrl = (options?.baseUrl ?? "").trim().replace(/\/+$/, "");
+  const localDemoMode =
+    options?.localDemoMode === true && normalizedBaseUrl.length === 0;
   const identifierMode: AuthIdentifierMode =
     options?.identifierMode ?? "email-or-username";
   const endpoints: AuthApiEndpoints = {
@@ -111,7 +156,7 @@ export function createAuthService(
 
   return {
     isConfigured(): boolean {
-      return normalizedBaseUrl.length > 0;
+      return localDemoMode || normalizedBaseUrl.length > 0;
     },
 
     getIdentifierMode(): AuthIdentifierMode {
@@ -132,6 +177,43 @@ export function createAuthService(
           ok: false,
           code: "VALIDATION_ERROR",
           message: firstMsg,
+        };
+      }
+
+      if (localDemoMode) {
+        const account = LOCAL_DEMO_ACCOUNTS.find(
+          (candidate) =>
+            candidate.user.identifier.toLowerCase()
+              === validation.trimmedIdentifier.toLowerCase()
+            && candidate.password === credentials.password,
+        );
+        if (!account) {
+          return {
+            ok: false,
+            code: "INVALID_CREDENTIALS",
+            message: "Invalid email address or password.",
+          };
+        }
+
+        try {
+          if (typeof window !== "undefined") {
+            window.sessionStorage.setItem(
+              LOCAL_DEMO_SESSION_KEY,
+              account.user.id,
+            );
+          }
+        } catch {
+          return {
+            ok: false,
+            code: "SERVICE_UNAVAILABLE",
+            message: "Your browser could not save the local demo session.",
+          };
+        }
+
+        return {
+          ok: true,
+          user: account.user,
+          redirectTo: account.user.role === "admin" ? "/admin" : "/dashboard",
         };
       }
 
@@ -229,9 +311,11 @@ export function createAuthService(
 
       const backendRedirect =
         typeof body?.redirectTo === "string" ? body.redirectTo : undefined;
+      const defaultRedirect =
+        user.role === "admin" ? "/admin" : "/dashboard";
       const redirectTo = resolveSafeRedirectPath(
         signInOptions?.nextPath ?? backendRedirect,
-        "/dashboard",
+        defaultRedirect,
       );
 
       return {
@@ -242,6 +326,21 @@ export function createAuthService(
     },
 
     async getSession(): Promise<AuthSessionState> {
+      if (localDemoMode) {
+        try {
+          const user = getLocalDemoUser();
+          return user
+            ? { status: "authenticated", user }
+            : { status: "unauthenticated", user: null, reason: "none" };
+        } catch {
+          return {
+            status: "unconfigured",
+            user: null,
+            message: "Your browser could not read the local demo session.",
+          };
+        }
+      }
+
       if (!normalizedBaseUrl) {
         return {
           status: "unconfigured",
@@ -311,6 +410,21 @@ export function createAuthService(
     },
 
     async signOut(): Promise<SignOutResult> {
+      if (localDemoMode) {
+        try {
+          if (typeof window !== "undefined") {
+            window.sessionStorage.removeItem(LOCAL_DEMO_SESSION_KEY);
+          }
+          return { ok: true };
+        } catch {
+          return {
+            ok: false,
+            code: "SERVICE_UNAVAILABLE",
+            message: "Your browser could not clear the local demo session.",
+          };
+        }
+      }
+
       if (!normalizedBaseUrl) {
         return {
           ok: false,
@@ -357,4 +471,5 @@ const initialConfig = getAuthServiceConfig();
 export const authService: AuthService = createAuthService({
   baseUrl: initialConfig.apiBaseUrl,
   identifierMode: initialConfig.identifierMode,
+  localDemoMode: initialConfig.isLocalDemoMode,
 });

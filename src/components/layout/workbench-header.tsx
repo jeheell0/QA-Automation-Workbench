@@ -58,7 +58,11 @@ export function WorkbenchHeader() {
     <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--header-bg)] backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
-          href={APP_ROUTES.dashboard}
+          href={
+            session.status === "authenticated" && session.user.role === "admin"
+              ? "/admin"
+              : APP_ROUTES.dashboard
+          }
           onClick={() => setMobileMenuOpen(false)}
           className="flex min-w-0 items-center gap-2.5 rounded-lg text-sm font-semibold tracking-tight text-[var(--text-primary)]"
         >

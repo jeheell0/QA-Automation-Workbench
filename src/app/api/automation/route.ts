@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/
 import os from "node:os";
 import path from "node:path";
 import { runWorkerCommand } from "@/services/upload/worker-command";
+import { isLocalDemoAuthEnabled } from "@/lib/env";
 
 export const runtime = "nodejs";
 
@@ -18,6 +19,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (isLocalDemoAuthEnabled()) {
+    return Response.json(
+      { error: "Automation is disabled for local demo accounts." },
+      { status: 403 },
+    );
+  }
+
   let formData: FormData;
   try {
     formData = await request.formData();

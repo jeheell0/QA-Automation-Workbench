@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --test src/services/upload/__tests__/upload-import.test.ts src/services/history/__tests__/history.test.ts src/services/auth/__tests__/auth.test.ts",
+    "seed:admin": "node scripts/seed-admin.mjs",
     "dev:api": "npm run dev --workspace=apps/api",
     "dev:worker": "npm run dev --workspace=apps/worker",
     "build:api": "npm run build --workspace=apps/api"
@@ -26,6 +27,8 @@
     "@radix-ui/react-select": "^2.4.1",
     "@radix-ui/react-slot": "^1.5.0",
     "@radix-ui/react-tooltip": "^1.4.1",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.86.0",

@@ -50,7 +50,13 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) (the root route `/` redirects to `/dashboard`).
+Open [http://localhost:3000](http://localhost:3000) (the root route `/` redirects to `/login`).
+
+### Local demo sign-in
+
+When running `npm run dev`, the login page uses local dummy accounts by default and does not connect to a database. Use either account displayed on the login page; admins open `/admin` and users open `/dashboard`. Demo sessions last for the current browser tab. Workbook conversion and automation endpoints are disabled in this preview mode.
+
+To use a configured authentication API instead, set `NEXT_PUBLIC_AUTH_MODE=api` and provide `NEXT_PUBLIC_AUTH_API_BASE_URL`.
 
 ### Verification Commands
 
@@ -107,7 +113,7 @@ playwright-automation-workbench/
 │   │   │   └── layout.tsx
 │   │   ├── login/              # Separate unauthenticated layout & route stub
 │   │   ├── layout.tsx          # Root metadata, dark theme, tooltip provider
-│   │   ├── page.tsx            # Redirects / -> /dashboard
+│   │   ├── page.tsx            # Redirects / -> /login
 │   │   └── globals.css         # Design tokens, hero background, reduced-motion
 │   ├── components/
 │   │   ├── layout/             # WorkbenchShell, PageContainer, PageHeader

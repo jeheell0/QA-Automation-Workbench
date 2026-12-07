@@ -11,6 +11,14 @@ export interface AuthServiceConfig {
   apiBaseUrl: string;
   isConfigured: boolean;
   identifierMode: AuthIdentifierMode;
+  isLocalDemoMode: boolean;
+}
+
+export function isLocalDemoAuthEnabled(): boolean {
+  return (
+    process.env.NODE_ENV !== "production"
+    && process.env.NEXT_PUBLIC_AUTH_MODE?.trim() !== "api"
+  );
 }
 
 /**
@@ -36,17 +44,21 @@ export function getPublicAppConfig(): PublicAppConfig {
  * Returns client-safe authentication endpoint configuration without secrets.
  */
 export function getAuthServiceConfig(): AuthServiceConfig {
+  const isLocalDemoMode = isLocalDemoAuthEnabled();
   const rawBase = process.env.NEXT_PUBLIC_AUTH_API_BASE_URL?.trim() ?? "";
-  const apiBaseUrl = rawBase.replace(/\/+$/, "");
+  const apiBaseUrl = isLocalDemoMode ? "" : rawBase.replace(/\/+$/, "");
 
   const rawIdentifierMode =
     process.env.NEXT_PUBLIC_AUTH_IDENTIFIER_MODE?.trim();
   const identifierMode: AuthIdentifierMode =
-    rawIdentifierMode === "email" ? "email" : "email-or-username";
+    isLocalDemoMode || rawIdentifierMode === "email"
+      ? "email"
+      : "email-or-username";
 
   return {
     apiBaseUrl,
-    isConfigured: apiBaseUrl.length > 0,
+    isConfigured: isLocalDemoMode || apiBaseUrl.length > 0,
     identifierMode,
+    isLocalDemoMode,
   };
 }

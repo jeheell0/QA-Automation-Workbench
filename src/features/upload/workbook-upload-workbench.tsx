@@ -3,10 +3,7 @@
 import * as React from "react";
 import {
   AlertCircle,
-  CheckCircle2,
-  FileSpreadsheet,
   Globe,
-  Info,
   LoaderCircle,
   WandSparkles,
 } from "lucide-react";
@@ -186,7 +183,7 @@ export function WorkbookUploadWorkbench() {
     } finally {
       setIsAutomating(false);
     }
-  }, [selectedFile, allowedOrigins]);
+  }, [selectedFile, allowedOrigins, isAutomating, isConverting]);
 
   const runFileImport = React.useCallback(async (file: File) => {
     setSelectedFile(file);
@@ -219,7 +216,6 @@ export function WorkbookUploadWorkbench() {
 
       setParsedWorkbook(parsed);
       setSelectedSheetName(parsed.selectedSheetName);
-      setManualMappingOpen(initialResult.needsMappingConfirmation);
 
       const origins = extractWorkbookOrigins(parsed);
       if (origins.length > 0) {

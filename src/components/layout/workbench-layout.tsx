@@ -12,7 +12,7 @@ export function WorkbenchLayout({ children }: WorkbenchLayoutProps) {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg-midnight)] text-[var(--text-primary)]">
       <WorkbenchHeader />
-      <main id="main-content" className="flex-1">
+      <main id="main-content" className="qa-page-enter flex-1">
         {children}
       </main>
     </div>

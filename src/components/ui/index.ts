@@ -23,6 +23,7 @@ export {
 } from "./dialog";
 export { Input } from "./input";
 export { Label } from "./label";
+export { Pagination, type PaginationProps } from "./pagination";
 export { Progress } from "./progress";
 export {
   Select,

@@ -2,11 +2,16 @@
 
 import * as React from "react";
 import {
-  ArrowRight,
+  AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CircleAlert,
   Download,
+  Info,
   LoaderCircle,
+  Play,
+  RefreshCw,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +23,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Pagination } from "@/components/ui/pagination";
+import {
+  clampPage,
+  DEFAULT_PAGE_SIZE,
+  paginateItems,
+} from "@/lib/pagination";
 import type {
   Locator,
   PlannedAction,
@@ -35,34 +46,78 @@ import type {
 
 interface ConversionResultsPanelProps {
   result: WorkbookConversionResult;
+  isConverting: boolean;
   isAutomating: boolean;
   automationError: string | null;
   automationResult: WorkbookAutomationResult | null;
+  isMinimized?: boolean;
+  onToggleMinimize?: () => void;
+  onRetryConversion: () => void;
   onProceedAutomation: () => void;
 }
 
 type ResultsTab = "ready" | "clarification";
 
 const STATUS_STYLES: Record<ConversionStatus, string> = {
-  READY: "border-[var(--status-pass-border)] bg-[var(--status-pass-bg)] text-[var(--status-pass-fg)]",
-  NEEDS_CLARIFICATION: "border-[var(--status-flaky-border)] bg-[var(--status-flaky-bg)] text-[var(--status-flaky-fg)]",
-  UNSUPPORTED: "border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] text-[var(--status-fail-fg)]",
-  INVALID: "border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] text-[var(--status-fail-fg)]",
-  CONVERSION_ERROR: "border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] text-[var(--status-fail-fg)]",
-  SKIPPED_ALREADY_PASSED: "border-[var(--border-subtle)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]",
+  READY:
+    "border-[var(--status-pass-border)] bg-[var(--status-pass-bg)] text-[var(--status-pass-fg)]",
+  NEEDS_CLARIFICATION:
+    "border-[var(--status-flaky-border)] bg-[var(--status-flaky-bg)] text-[var(--status-flaky-fg)]",
+  UNSUPPORTED:
+    "border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] text-[var(--status-fail-fg)]",
+  INVALID:
+    "border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] text-[var(--status-fail-fg)]",
+  CONVERSION_ERROR:
+    "border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] text-[var(--status-fail-fg)]",
+  SKIPPED_ALREADY_PASSED:
+    "border-[var(--border-subtle)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]",
 };
 
 const WORKFLOW_STATUS_STYLES: Record<WorkflowStatus, string> = {
   PASS: "border-[var(--status-pass-border)] bg-[var(--status-pass-bg)] text-[var(--status-pass-fg)]",
   FAIL: "border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] text-[var(--status-fail-fg)]",
-  FLAKY: "border-[var(--status-flaky-border)] bg-[var(--status-flaky-bg)] text-[var(--status-flaky-fg)]",
-  "CANNOT RUN": "border-[var(--border-subtle)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]",
+  FLAKY:
+    "border-[var(--status-flaky-border)] bg-[var(--status-flaky-bg)] text-[var(--status-flaky-fg)]",
+  "CANNOT RUN":
+    "border-[var(--status-cannot-run-border)] bg-[var(--status-cannot-run-bg)] text-[var(--status-cannot-run-fg)]",
+};
+
+const WORKFLOW_STATUS_LABELS: Record<WorkflowStatus, string> = {
+  PASS: "Passed",
+  FAIL: "Failed",
+  FLAKY: "Inconsistent Result",
+  "CANNOT RUN": "Unable to Run",
 };
 
 function statusLabel(status: ConversionStatus): string {
-  if (status === "NEEDS_CLARIFICATION") return "Needs clarification";
-  if (status === "SKIPPED_ALREADY_PASSED") return "Already passed";
-  return status.replaceAll("_", " ");
+  switch (status) {
+    case "READY":
+      return "Ready";
+    case "NEEDS_CLARIFICATION":
+      return "Needs More Information";
+    case "SKIPPED_ALREADY_PASSED":
+      return "Already Passed";
+    case "CONVERSION_ERROR":
+      return "Preparation Error";
+    case "UNSUPPORTED":
+      return "Unsupported";
+    case "INVALID":
+      return "Invalid";
+  }
+}
+
+function classifyClarificationHint(question: string): string {
+  const lower = question.toLocaleLowerCase();
+  if (/url|navigate|origin|http|link|address/.test(lower)) {
+    return "Target URL";
+  }
+  if (/selector|locator|element|button|field|input|label|role|xpath|css/.test(lower)) {
+    return "Element or Selector";
+  }
+  if (/expected|assert|verify|text|message|outcome|result/.test(lower)) {
+    return "Expected Result / Assertion";
+  }
+  return "Missing Test Detail";
 }
 
 function actionTypeLabel(type: PlannedAction["type"]): string {
@@ -102,43 +157,25 @@ function actionDetails(action: PlannedAction): string {
   }
 }
 
-function TestCaseHeading({ testCase }: { testCase: ConvertedTestCase }) {
-  return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div>
-        <h3 className="font-mono text-sm font-semibold text-[var(--text-primary)]">
-          {testCase.testCaseId}
-        </h3>
-        <p className="mt-1 text-xs text-[var(--text-muted)]">
-          {testCase.sourceSheet} · Row {testCase.sourceRow}
-        </p>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">
-          {testCase.scenario || "No scenario provided"}
-        </p>
-      </div>
-      <Badge className={STATUS_STYLES[testCase.status]}>
-        {statusLabel(testCase.status)}
-      </Badge>
-    </div>
-  );
+function caseIdentityKey(testCase: ConvertedTestCase): string {
+  return `${testCase.sourceSheet}\u0000${testCase.testCaseId}\u0000${testCase.sourceRow}`;
 }
 
-function ReadyCaseCard({ testCase }: { testCase: ConvertedTestCase }) {
+function PlannedStepsSection({ testCase }: { testCase: ConvertedTestCase }) {
   return (
-    <article className="space-y-4 rounded-lg border border-[var(--border-subtle)] p-4">
-      <TestCaseHeading testCase={testCase} />
+    <div className="space-y-3 border-t border-[var(--border-subtle)]/70 pt-3.5">
       <div>
-        <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-          Playwright actions ({testCase.actions.length})
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+          Planned browser steps ({testCase.actions.length})
         </h4>
         {testCase.actions.length > 0 ? (
-          <ol className="space-y-3">
+          <ol className="space-y-2">
             {testCase.actions.map((action, index) => (
               <li
                 key={`${testCase.testCaseId}-action-${index}`}
-                className="flex gap-3 rounded-md bg-[var(--surface-secondary)]/60 p-3"
+                className="flex gap-3 rounded-lg border border-[var(--border-subtle)]/60 bg-[var(--surface-secondary)]/55 p-3"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)]">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] text-xs font-semibold tabular-nums text-[var(--text-primary)]">
                   {index + 1}
                 </span>
                 <div className="min-w-0 space-y-1">
@@ -164,14 +201,15 @@ function ReadyCaseCard({ testCase }: { testCase: ConvertedTestCase }) {
           </ol>
         ) : (
           <p className="text-sm text-[var(--text-muted)]">
-            No Playwright actions were generated for this READY case.
+            No browser actions were generated for this case.
           </p>
         )}
       </div>
+
       {testCase.assertions.length > 0 ? (
-        <div className="border-t border-[var(--border-subtle)] pt-3">
+        <div className="border-t border-[var(--border-subtle)]/70 pt-3">
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-            Playwright checks
+            Expected checks ({testCase.assertions.length})
           </h4>
           <ol className="list-inside list-decimal space-y-1 text-sm text-[var(--text-secondary)]">
             {testCase.assertions.map((assertion, index) => (
@@ -182,53 +220,228 @@ function ReadyCaseCard({ testCase }: { testCase: ConvertedTestCase }) {
           </ol>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function CompactCaseHeader({
+  testCase,
+  isExpanded,
+  canToggleSteps,
+  onToggleSteps,
+}: {
+  testCase: ConvertedTestCase;
+  isExpanded: boolean;
+  canToggleSteps: boolean;
+  onToggleSteps: () => void;
+}) {
+  const stepCount = testCase.actions.length;
+  const checkCount = testCase.assertions.length;
+  const headingText = testCase.scenario
+    ? `${testCase.testCaseId} — ${testCase.scenario}`
+    : testCase.testCaseId;
+
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 space-y-1.5">
+        <h3 className="break-words text-sm font-semibold text-[var(--text-primary)]">
+          {headingText}
+        </h3>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+          <Badge className={STATUS_STYLES[testCase.status]}>
+            {statusLabel(testCase.status)}
+          </Badge>
+          <span>
+            {testCase.sourceSheet} · Row {testCase.sourceRow}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">
+            {stepCount} step{stepCount === 1 ? "" : "s"}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">
+            {checkCount} expected check{checkCount === 1 ? "" : "s"}
+          </span>
+        </div>
+      </div>
+
+      {canToggleSteps ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onToggleSteps}
+          aria-expanded={isExpanded}
+          className="shrink-0 self-start sm:self-center"
+        >
+          {isExpanded ? (
+            <>
+              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              Hide Test Steps
+            </>
+          ) : (
+            <>
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              View Test Steps
+            </>
+          )}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function ReadyCaseCard({
+  testCase,
+  isExpanded,
+  onToggleSteps,
+}: {
+  testCase: ConvertedTestCase;
+  isExpanded: boolean;
+  onToggleSteps: () => void;
+}) {
+  return (
+    <article className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-secondary)]/20 p-4 transition-colors hover:border-[var(--border-subtle)]">
+      <CompactCaseHeader
+        testCase={testCase}
+        isExpanded={isExpanded}
+        canToggleSteps
+        onToggleSteps={onToggleSteps}
+      />
+      {isExpanded ? <PlannedStepsSection testCase={testCase} /> : null}
     </article>
   );
 }
 
-function ClarificationCaseCard({ testCase }: { testCase: ConvertedTestCase }) {
+function ClarificationCaseCard({
+  testCase,
+  isExpanded,
+  onToggleSteps,
+}: {
+  testCase: ConvertedTestCase;
+  isExpanded: boolean;
+  onToggleSteps: () => void;
+}) {
+  const hasStepsOrChecks =
+    testCase.actions.length > 0 || testCase.assertions.length > 0;
+
   return (
-    <article className="space-y-3 rounded-lg border border-[var(--border-subtle)] p-4">
-      <TestCaseHeading testCase={testCase} />
+    <article className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-secondary)]/20 p-4">
+      <CompactCaseHeader
+        testCase={testCase}
+        isExpanded={isExpanded}
+        canToggleSteps={hasStepsOrChecks}
+        onToggleSteps={onToggleSteps}
+      />
       {testCase.clarificationQuestions.length > 0 ? (
-        <ul className="list-inside list-disc space-y-1 text-sm text-[var(--text-secondary)]">
+        <ul className="space-y-2">
           {testCase.clarificationQuestions.map((question, index) => (
-            <li key={`${testCase.testCaseId}-question-${index}`}>{question}</li>
+            <li
+              key={`${testCase.testCaseId}-question-${index}`}
+              className="flex flex-col gap-1.5 rounded-lg border border-[var(--border-subtle)]/70 bg-[var(--surface-elevated)]/70 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between"
+            >
+              <div className="flex items-start gap-2 text-sm text-[var(--text-primary)]">
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-flaky-fg)]"
+                  aria-hidden="true"
+                />
+                <span>{question}</span>
+              </div>
+              <Badge variant="muted" className="shrink-0 self-start text-[11px]">
+                {classifyClarificationHint(question)}
+              </Badge>
+            </li>
           ))}
         </ul>
       ) : (
         <p className="text-sm text-[var(--text-muted)]">
-          No clarification details were provided.
+          Additional details are needed in the source workbook row before this
+          case can be prepared for automated execution.
         </p>
       )}
+      {isExpanded && hasStepsOrChecks ? (
+        <PlannedStepsSection testCase={testCase} />
+      ) : null}
     </article>
   );
 }
 
-function WorkflowCaseCard({ testCase }: { testCase: WorkflowCaseResult }) {
+function workflowIdentityKey(testCase: WorkflowCaseResult): string {
+  return `${testCase.sourceSheet}\u0000${testCase.testCaseId}\u0000${testCase.sourceRow}`;
+}
+
+function WorkflowCaseCard({
+  testCase,
+  scenarioTitle,
+  isExpanded,
+  onToggleAttempts,
+}: {
+  testCase: WorkflowCaseResult;
+  scenarioTitle?: string | null;
+  isExpanded: boolean;
+  onToggleAttempts: () => void;
+}) {
+  const headingText = scenarioTitle
+    ? `${testCase.testCaseId} — ${scenarioTitle}`
+    : testCase.testCaseId;
+  const hasAttempts = testCase.attempts.length > 0;
+
   return (
-    <article className="space-y-3 rounded-lg border border-[var(--border-subtle)] p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h4 className="font-mono text-sm font-semibold text-[var(--text-primary)]">
-            {testCase.testCaseId}
+    <article className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-secondary)]/20 p-4">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <h4 className="break-words text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+            {headingText}
           </h4>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
-            {testCase.sourceSheet} · Row {testCase.sourceRow} · {testCase.disposition.replaceAll("_", " ")}
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+            <Badge className={WORKFLOW_STATUS_STYLES[testCase.status]}>
+              {WORKFLOW_STATUS_LABELS[testCase.status]}
+            </Badge>
+            <span>
+              {testCase.sourceSheet} · Row {testCase.sourceRow}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{testCase.disposition.replaceAll("_", " ")}</span>
+          </div>
         </div>
-        <Badge className={WORKFLOW_STATUS_STYLES[testCase.status]}>{testCase.status}</Badge>
+
+        {hasAttempts ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onToggleAttempts}
+            aria-expanded={isExpanded}
+            className="shrink-0 self-start"
+          >
+            {isExpanded ? (
+              <>
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                Hide Attempts
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                View Attempts ({testCase.attempts.length})
+              </>
+            )}
+          </Button>
+        ) : null}
       </div>
-      <p className="text-sm text-[var(--text-secondary)]">{testCase.actualResult}</p>
+
+      <p className="text-sm text-[var(--text-secondary)]">
+        {testCase.actualResult}
+      </p>
       {testCase.remarks ? (
         <p className="text-xs text-[var(--text-muted)]">{testCase.remarks}</p>
       ) : null}
-      {testCase.attempts.length > 0 ? (
+
+      {isExpanded && hasAttempts ? (
         <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
           {testCase.attempts.map((attempt) => (
             <div
               key={`${testCase.testCaseId}-attempt-${attempt.attempt}`}
-              className="rounded-md bg-[var(--surface-secondary)]/60 p-3"
+              className="rounded-lg bg-[var(--surface-secondary)]/55 p-3"
             >
               <p className="text-xs font-semibold text-[var(--text-primary)]">
                 Attempt {attempt.attempt}: {attempt.status}
@@ -265,30 +478,77 @@ function WorkflowCaseCard({ testCase }: { testCase: WorkflowCaseResult }) {
   );
 }
 
-function AutomationResults({ result }: { result: WorkbookAutomationResult }) {
+function AutomationResults({
+  result,
+  scenarioByKey,
+}: {
+  result: WorkbookAutomationResult;
+  scenarioByKey: ReadonlyMap<string, string | null>;
+}) {
+  const [page, setPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(DEFAULT_PAGE_SIZE);
+  const [expandedAttemptKeys, setExpandedAttemptKeys] = React.useState<
+    Set<string>
+  >(() => new Set());
+
+  const currentPage = clampPage(page, result.cases.length, pageSize);
+  const visibleCases = paginateItems(result.cases, currentPage, pageSize);
+
+  const toggleAttempts = React.useCallback((key: string) => {
+    setExpandedAttemptKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }, []);
+
+  const handlePageSizeChange = (nextSize: number) => {
+    setPageSize(nextSize);
+    setPage(1);
+  };
+
   return (
-    <section className="space-y-4 border-t border-[var(--border-subtle)] pt-5" aria-labelledby="automation-results-title">
+    <section
+      className="space-y-4"
+      aria-labelledby="automation-results-title"
+    >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h3 id="automation-results-title" className="text-sm font-semibold text-[var(--text-primary)]">
-            Automation Results
+          <h3
+            id="automation-results-title"
+            className="text-base font-semibold text-[var(--text-primary)]"
+          >
+            Test Run Results
           </h3>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
-            Completed {new Date(result.generatedAt).toLocaleString()} · {result.cases.length} workbook rows processed
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+            Completed {new Date(result.generatedAt).toLocaleString()} ·{" "}
+            {result.cases.length} workbook rows processed
           </p>
         </div>
         <Button asChild variant="outline">
           <a href={result.workbookUrl} download={result.outputFileName}>
-            <Download aria-hidden="true" />
-            Download updated workbook
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Download Updated Workbook
           </a>
         </Button>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Automation outcome summary">
+      <div
+        className="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+        aria-label="Test outcome summary"
+      >
         {(["PASS", "FAIL", "FLAKY", "CANNOT RUN"] as const).map((status) => (
-          <div key={status} className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-secondary)]/50 p-3">
-            <p className="text-xs text-[var(--text-muted)]">{status}</p>
-            <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">
+          <div
+            key={status}
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-secondary)]/40 p-3"
+          >
+            <p className="text-xs font-medium text-[var(--text-muted)]">
+              {WORKFLOW_STATUS_LABELS[status]}
+            </p>
+            <p className="mt-1 text-xl font-bold tabular-nums text-[var(--text-primary)]">
               {result.counts[status]}
             </p>
           </div>
@@ -296,77 +556,232 @@ function AutomationResults({ result }: { result: WorkbookAutomationResult }) {
       </div>
       {result.alreadyPassed > 0 ? (
         <p className="text-xs text-[var(--text-muted)]">
-          {result.alreadyPassed} case{result.alreadyPassed === 1 ? "" : "s"} were already passed and were not re-executed.
+          {result.alreadyPassed} case{result.alreadyPassed === 1 ? "" : "s"}{" "}
+          were already marked as passed and skipped.
         </p>
       ) : null}
-      <div className="space-y-3">
-        {result.cases.map((testCase) => (
-          <WorkflowCaseCard
-            key={`${testCase.sourceSheet}-${testCase.testCaseId}-${testCase.sourceRow}`}
-            testCase={testCase}
+
+      {result.cases.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-muted)]">
+          No test run results were produced.
+        </p>
+      ) : (
+        <>
+          <div className="space-y-3">
+            {visibleCases.map((testCase) => {
+              const key = workflowIdentityKey(testCase);
+              return (
+                <WorkflowCaseCard
+                  key={key}
+                  testCase={testCase}
+                  scenarioTitle={scenarioByKey.get(key)}
+                  isExpanded={expandedAttemptKeys.has(key)}
+                  onToggleAttempts={() => toggleAttempts(key)}
+                />
+              );
+            })}
+          </div>
+
+          <Pagination
+            currentPage={currentPage}
+            totalItems={result.cases.length}
+            pageSize={pageSize}
+            itemLabel="results"
+            ariaLabel="Test run results pagination"
+            onPageChange={setPage}
+            onPageSizeChange={handlePageSizeChange}
           />
-        ))}
-      </div>
+        </>
+      )}
     </section>
   );
 }
 
 export function ConversionResultsPanel({
   result,
+  isConverting,
   isAutomating,
   automationError,
   automationResult,
+  isMinimized = false,
+  onToggleMinimize,
+  onRetryConversion,
   onProceedAutomation,
 }: ConversionResultsPanelProps) {
   const [activeTab, setActiveTab] = React.useState<ResultsTab>("ready");
-  const readyCases = result.testCases.filter((testCase) => testCase.status === "READY");
-  const clarificationCases = result.testCases.filter(
-    (testCase) => testCase.status === "NEEDS_CLARIFICATION",
+  const [expandedCaseKeys, setExpandedCaseKeys] = React.useState<Set<string>>(
+    () => new Set(),
   );
-  const otherNonReadyCases = result.testCases.filter(
-    (testCase) => testCase.status !== "READY" && testCase.status !== "NEEDS_CLARIFICATION",
+  const [readyPage, setReadyPage] = React.useState(1);
+  const [readyPageSize, setReadyPageSize] = React.useState(DEFAULT_PAGE_SIZE);
+  const [nonReadyPage, setNonReadyPage] = React.useState(1);
+  const [nonReadyPageSize, setNonReadyPageSize] =
+    React.useState(DEFAULT_PAGE_SIZE);
+
+  const toggleCaseSteps = React.useCallback((key: string) => {
+    setExpandedCaseKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }, []);
+
+  const readyCases = React.useMemo(
+    () => result.testCases.filter((testCase) => testCase.status === "READY"),
+    [result.testCases],
   );
+  const clarificationCases = React.useMemo(
+    () =>
+      result.testCases.filter(
+        (testCase) => testCase.status === "NEEDS_CLARIFICATION",
+      ),
+    [result.testCases],
+  );
+  const otherNonReadyCases = React.useMemo(
+    () =>
+      result.testCases.filter(
+        (testCase) =>
+          testCase.status !== "READY" &&
+          testCase.status !== "NEEDS_CLARIFICATION",
+      ),
+    [result.testCases],
+  );
+  const nonReadyCases = React.useMemo(
+    () => [...clarificationCases, ...otherNonReadyCases],
+    [clarificationCases, otherNonReadyCases],
+  );
+  const scenarioByKey = React.useMemo(
+    () =>
+      new Map(
+        result.testCases.map((testCase) => [
+          caseIdentityKey(testCase),
+          testCase.scenario,
+        ]),
+      ),
+    [result.testCases],
+  );
+
+  const safeReadyPage = clampPage(readyPage, readyCases.length, readyPageSize);
+  const pagedReadyCases = paginateItems(readyCases, safeReadyPage, readyPageSize);
+
+  const safeNonReadyPage = clampPage(
+    nonReadyPage,
+    nonReadyCases.length,
+    nonReadyPageSize,
+  );
+  const pagedNonReadyCases = paginateItems(
+    nonReadyCases,
+    safeNonReadyPage,
+    nonReadyPageSize,
+  );
+
   const nonReadyCount = result.testCases.length - readyCases.length;
 
+  const handleTabChange = (nextTab: ResultsTab) => {
+    setActiveTab(nextTab);
+    if (nextTab === "ready") {
+      setReadyPage(1);
+    } else {
+      setNonReadyPage(1);
+    }
+  };
+
   return (
-    <Card>
-      <CardHeader className="space-y-3">
-        <div>
-          <CardTitle className="text-base">Pipeline &amp; Conversion Results</CardTitle>
-          <CardDescription className="mt-1">
-            {result.pipeline.totalTestCases} cases processed from {result.sourceFileName}.
-            Review the planned actions and readiness before proceeding.
-          </CardDescription>
-        </div>
-        <div className="flex flex-wrap gap-2" aria-label="Conversion status summary">
-          <Badge className={STATUS_STYLES.READY}>
-            {result.summary.convertedReady} ready
-          </Badge>
-          <Badge className={STATUS_STYLES.NEEDS_CLARIFICATION}>
-            {result.summary.needsClarification} need clarification
-          </Badge>
-          {result.summary.unsupported > 0 ? (
-            <Badge className={STATUS_STYLES.UNSUPPORTED}>
-              {result.summary.unsupported} unsupported
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <CardTitle className="text-base font-semibold">
+                Preparation Report
+              </CardTitle>
+              <CardDescription className="mt-1">
+                {result.pipeline.totalTestCases} case
+                {result.pipeline.totalTestCases === 1 ? "" : "s"} analyzed from{" "}
+                {result.sourceFileName}. Review the prepared steps and any
+                items that need more information before running tests.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 self-start">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isConverting || isAutomating}
+                onClick={onRetryConversion}
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isConverting ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                Prepare Again
+              </Button>
+              {onToggleMinimize ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onToggleMinimize}
+                  aria-expanded={!isMinimized}
+                  aria-label={
+                    isMinimized
+                      ? "Expand preparation report"
+                      : "Minimize preparation report"
+                  }
+                >
+                  {isMinimized ? (
+                    <>
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      Expand
+                    </>
+                  ) : (
+                    <>
+                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      Minimize
+                    </>
+                  )}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+          <div
+            className="flex flex-wrap gap-2"
+            aria-label="Preparation status summary"
+          >
+            <Badge className={STATUS_STYLES.READY}>
+              {result.summary.convertedReady} ready
             </Badge>
-          ) : null}
-          {result.summary.invalid > 0 ? (
-            <Badge className={STATUS_STYLES.INVALID}>
-              {result.summary.invalid} invalid
+            <Badge className={STATUS_STYLES.NEEDS_CLARIFICATION}>
+              {result.summary.needsClarification} need more information
             </Badge>
-          ) : null}
-          {result.summary.conversionErrors > 0 ? (
-            <Badge className={STATUS_STYLES.CONVERSION_ERROR}>
-              {result.summary.conversionErrors} conversion errors
-            </Badge>
-          ) : null}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-5">
+            {result.summary.unsupported > 0 ? (
+              <Badge className={STATUS_STYLES.UNSUPPORTED}>
+                {result.summary.unsupported} unsupported
+              </Badge>
+            ) : null}
+            {result.summary.invalid > 0 ? (
+              <Badge className={STATUS_STYLES.INVALID}>
+                {result.summary.invalid} invalid
+              </Badge>
+            ) : null}
+            {result.summary.conversionErrors > 0 ? (
+              <Badge className={STATUS_STYLES.CONVERSION_ERROR}>
+                {result.summary.conversionErrors} errors
+              </Badge>
+            ) : null}
+          </div>
+        </CardHeader>
+
+        {!isMinimized ? (
+          <CardContent className="space-y-5">
         <div
           className="flex gap-2 border-b border-[var(--border-subtle)]"
           role="tablist"
-          aria-label="Conversion result categories"
+          aria-label="Preparation report categories"
         >
           <button
             id="ready-results-tab"
@@ -374,14 +789,14 @@ export function ConversionResultsPanel({
             role="tab"
             aria-selected={activeTab === "ready"}
             aria-controls="ready-results-panel"
-            onClick={() => setActiveTab("ready")}
-            className={`border-b-2 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-primary)] ${
+            onClick={() => handleTabChange("ready")}
+            className={`cursor-pointer border-b-2 px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
               activeTab === "ready"
-                ? "border-[var(--gold-primary)] text-[var(--text-primary)]"
+                ? "border-[var(--primary)] font-semibold text-[var(--text-primary)]"
                 : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             }`}
           >
-            Ready ({readyCases.length})
+            Ready to Run ({readyCases.length})
           </button>
           <button
             id="clarification-results-tab"
@@ -389,14 +804,14 @@ export function ConversionResultsPanel({
             role="tab"
             aria-selected={activeTab === "clarification"}
             aria-controls="clarification-results-panel"
-            onClick={() => setActiveTab("clarification")}
-            className={`border-b-2 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-primary)] ${
+            onClick={() => handleTabChange("clarification")}
+            className={`cursor-pointer border-b-2 px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
               activeTab === "clarification"
-                ? "border-[var(--gold-primary)] text-[var(--text-primary)]"
+                ? "border-[var(--primary)] font-semibold text-[var(--text-primary)]"
                 : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             }`}
           >
-            Needs clarification ({result.summary.needsClarification})
+            Needs More Information ({nonReadyCases.length})
           </button>
         </div>
 
@@ -405,19 +820,40 @@ export function ConversionResultsPanel({
             id="ready-results-panel"
             role="tabpanel"
             aria-labelledby="ready-results-tab"
-            className="space-y-3"
+            className="space-y-4"
           >
             {readyCases.length > 0 ? (
-              readyCases.map((testCase) => (
-                <ReadyCaseCard
-                  key={`${testCase.sourceSheet}-${testCase.testCaseId}-${testCase.sourceRow}`}
-                  testCase={testCase}
+              <>
+                <div className="space-y-3">
+                  {pagedReadyCases.map((testCase) => {
+                    const key = caseIdentityKey(testCase);
+                    return (
+                      <ReadyCaseCard
+                        key={key}
+                        testCase={testCase}
+                        isExpanded={expandedCaseKeys.has(key)}
+                        onToggleSteps={() => toggleCaseSteps(key)}
+                      />
+                    );
+                  })}
+                </div>
+                <Pagination
+                  currentPage={safeReadyPage}
+                  totalItems={readyCases.length}
+                  pageSize={readyPageSize}
+                  itemLabel="ready cases"
+                  ariaLabel="Ready test cases pagination"
+                  onPageChange={setReadyPage}
+                  onPageSizeChange={(nextSize) => {
+                    setReadyPageSize(nextSize);
+                    setReadyPage(1);
+                  }}
                 />
-              ))
+              </>
             ) : (
               <p className="rounded-lg border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-muted)]">
-                No READY cases yet. Review the Needs clarification tab for cases
-                that need updates before automation.
+                No cases are ready to run yet. Check the Needs More Information
+                tab to see what details are missing.
               </p>
             )}
           </div>
@@ -426,35 +862,58 @@ export function ConversionResultsPanel({
             id="clarification-results-panel"
             role="tabpanel"
             aria-labelledby="clarification-results-tab"
-            className="space-y-5"
+            className="space-y-4"
           >
             {clarificationCases.length > 0 ? (
-              <div className="space-y-3">
-                {clarificationCases.map((testCase) => (
-                  <ClarificationCaseCard
-                    key={`${testCase.sourceSheet}-${testCase.testCaseId}-${testCase.sourceRow}`}
-                    testCase={testCase}
-                  />
-                ))}
-              </div>
+              <Alert variant="emerald">
+                <Info className="h-4 w-4" aria-hidden="true" />
+                <AlertTitle>How to Resolve Missing Information</AlertTitle>
+                <AlertDescription>
+                  To preserve strict source traceability against your original
+                  workbook, inline browser edits cannot patch the execution
+                  plan directly. Update the missing target URL, element
+                  description, or expected outcome in your{" "}
+                  <span className="font-semibold">.xlsx</span> file, replace
+                  the file above, and run{" "}
+                  <span className="font-semibold">Prepare Again</span>.
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            {nonReadyCases.length > 0 ? (
+              <>
+                <div className="space-y-3">
+                  {pagedNonReadyCases.map((testCase) => {
+                    const key = caseIdentityKey(testCase);
+                    return (
+                      <ClarificationCaseCard
+                        key={key}
+                        testCase={testCase}
+                        isExpanded={expandedCaseKeys.has(key)}
+                        onToggleSteps={() => toggleCaseSteps(key)}
+                      />
+                    );
+                  })}
+                </div>
+                <Pagination
+                  currentPage={safeNonReadyPage}
+                  totalItems={nonReadyCases.length}
+                  pageSize={nonReadyPageSize}
+                  itemLabel="cases needing review"
+                  ariaLabel="Incomplete test cases pagination"
+                  onPageChange={setNonReadyPage}
+                  onPageSizeChange={(nextSize) => {
+                    setNonReadyPageSize(nextSize);
+                    setNonReadyPage(1);
+                  }}
+                />
+              </>
             ) : (
-              <p className="text-sm text-[var(--text-muted)]">
-                No cases need clarification.
+              <p className="rounded-lg border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-muted)]">
+                All test cases are ready to run; none require additional
+                information.
               </p>
             )}
-            {otherNonReadyCases.length > 0 ? (
-              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                  Other cases that cannot proceed ({otherNonReadyCases.length})
-                </h3>
-                {otherNonReadyCases.map((testCase) => (
-                  <ClarificationCaseCard
-                    key={`${testCase.sourceSheet}-${testCase.testCaseId}-${testCase.sourceRow}`}
-                    testCase={testCase}
-                  />
-                ))}
-              </div>
-            ) : null}
           </div>
         )}
 
@@ -462,56 +921,100 @@ export function ConversionResultsPanel({
           <div className="text-sm text-[var(--text-secondary)]">
             {isAutomating ? (
               <span className="inline-flex items-center gap-2" role="status">
-                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
-                Converting instructions, running browser automation, and updating the workbook…
+                <LoaderCircle
+                  className="h-4 w-4 animate-spin text-[var(--primary)]"
+                  aria-hidden="true"
+                />
+                Running browser tests and writing updated workbook results…
               </span>
             ) : automationResult ? (
               <span className="inline-flex items-center gap-2" role="status">
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                Automation is complete. Review the outcomes and download the updated workbook.
+                <CheckCircle2
+                  className="h-4 w-4 text-[var(--status-pass-fg)]"
+                  aria-hidden="true"
+                />
+                Test run complete. Review outcomes below or download the updated
+                workbook.
               </span>
             ) : (
               <span>
-                {result.summary.convertedReady} READY case
-                {result.summary.convertedReady === 1 ? "" : "s"} can proceed.
-                Review the planned actions above before continuing.
+                {result.summary.convertedReady} case
+                {result.summary.convertedReady === 1 ? " is" : "s are"} ready to
+                execute against the configured target system.
               </span>
             )}
           </div>
           <Button
             type="button"
-            disabled={result.summary.convertedReady === 0 || isAutomating || automationResult !== null}
+            disabled={
+              result.summary.convertedReady === 0 ||
+              isAutomating ||
+              isConverting ||
+              automationResult !== null
+            }
             onClick={onProceedAutomation}
           >
             {isAutomating ? (
-              <LoaderCircle className="animate-spin" aria-hidden="true" />
+              <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : automationResult ? (
-              <CheckCircle2 aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <ArrowRight aria-hidden="true" />
+              <Play className="h-4 w-4" aria-hidden="true" />
             )}
             {isAutomating
-              ? "Running Automation"
+              ? "Running Tests…"
               : automationResult
-                ? "Automation Complete"
-                : "Proceed with Automation"}
+                ? "Tests Completed"
+                : "Run Tests"}
           </Button>
         </div>
-        {automationError ? (
-          <Alert variant="destructive">
-            <CircleAlert aria-hidden="true" />
-            <AlertTitle>Automation Failed</AlertTitle>
-            <AlertDescription>{automationError}</AlertDescription>
-          </Alert>
+
+          {nonReadyCount > 0 && result.summary.convertedReady === 0 ? (
+            <p className="text-xs text-[var(--text-muted)]">
+              Run Tests becomes available once at least one test case is prepared
+              with Ready status.
+            </p>
+          ) : null}
+          </CardContent>
         ) : null}
-        {automationResult ? <AutomationResults result={automationResult} /> : null}
-        {nonReadyCount > 0 && result.summary.convertedReady === 0 ? (
-          <p className="text-xs text-[var(--text-muted)]">
-            The proceed button becomes available when at least one test case has
-            READY status.
-          </p>
-        ) : null}
-      </CardContent>
-    </Card>
+      </Card>
+
+      {isAutomating || automationError || automationResult ? (
+        <Card>
+          <CardContent className="space-y-4 p-5 sm:p-6">
+            {isAutomating ? (
+              <div
+                className="flex items-center gap-2.5 text-sm text-[var(--text-secondary)]"
+                role="status"
+              >
+                <LoaderCircle
+                  className="h-4 w-4 animate-spin text-[var(--primary)]"
+                  aria-hidden="true"
+                />
+                <span>
+                  Running browser tests and writing updated workbook results…
+                </span>
+              </div>
+            ) : null}
+
+            {automationError ? (
+              <Alert variant="destructive">
+                <CircleAlert className="h-4 w-4" aria-hidden="true" />
+                <AlertTitle>Test Run Failed</AlertTitle>
+                <AlertDescription>{automationError}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            {automationResult ? (
+              <AutomationResults
+                key={automationResult.generatedAt}
+                result={automationResult}
+                scenarioByKey={scenarioByKey}
+              />
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
   );
 }

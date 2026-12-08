@@ -182,7 +182,7 @@ export function HistoryTable({
 
             {/* Desktop & tablet table (>= md), sized cleanly to fit without horizontal scroll at >= 1280px */}
             <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
-              <table className="w-full border-collapse text-left text-sm">
+              <table className="w-full border-collapse text-left text-[13px] font-normal">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] bg-[var(--surface-secondary)]/70 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                     <SortableHeader
@@ -191,7 +191,7 @@ export function HistoryTable({
                       sort={sort}
                       onSort={onSortChange}
                     />
-                    <th scope="col" className="px-2.5 py-3 lg:px-3">
+                    <th scope="col" className="px-2.5 py-2 lg:px-3">
                       Run / Source File
                     </th>
                     <SortableHeader
@@ -212,10 +212,10 @@ export function HistoryTable({
                       sort={sort}
                       onSort={onSortChange}
                     />
-                    <th scope="col" className="px-2 py-3 text-center whitespace-nowrap">
+                    <th scope="col" className="px-2 py-2 text-center whitespace-nowrap">
                       Passed
                     </th>
-                    <th scope="col" className="px-2 py-3 text-center whitespace-nowrap">
+                    <th scope="col" className="px-2 py-2 text-center whitespace-nowrap">
                       Failed
                     </th>
                     <SortableHeader
@@ -224,19 +224,19 @@ export function HistoryTable({
                       sort={sort}
                       onSort={onSortChange}
                     />
-                    <th scope="col" className="px-2.5 py-3 whitespace-nowrap lg:px-3">
+                    <th scope="col" className="px-2.5 py-2 whitespace-nowrap lg:px-3">
                       Mode
                     </th>
                     <th
                       scope="col"
-                      className="px-2.5 py-3 text-right whitespace-nowrap lg:px-3"
+                      className="px-2.5 py-2 text-right whitespace-nowrap lg:px-3"
                     >
                       Actions
                     </th>
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-[var(--border-subtle)]/70">
+                <tbody className="divide-y divide-[var(--border-subtle)]/70 font-normal">
                   {runs.map((run) => {
                     const outcomeSummary = deriveRunOutcomeSummary(run);
                     const detailHref = `${APP_ROUTES.history}/${encodeURIComponent(run.runId)}`;
@@ -247,20 +247,20 @@ export function HistoryTable({
                         key={run.runId}
                         className="align-middle transition-colors hover:bg-[var(--surface-secondary)]/35"
                       >
-                        <td className="px-2.5 py-3 whitespace-nowrap lg:px-3">
+                        <td className="px-2.5 py-2 whitespace-nowrap lg:px-3">
                           <Link
                             href={detailHref}
-                            className="font-mono text-xs font-semibold text-[var(--primary)] underline-offset-4 hover:underline"
+                            className="text-xs font-normal tabular-nums text-[var(--primary)] underline-offset-4 hover:underline"
                           >
                             {run.runId}
                           </Link>
                         </td>
 
-                        <td className="px-2.5 py-3 lg:px-3">
+                        <td className="px-2.5 py-2 lg:px-3">
                           <div className="max-w-[180px] space-y-0.5 lg:max-w-[220px] xl:max-w-[260px]">
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <p className="truncate font-medium text-[var(--text-primary)]">
+                                <p className="truncate font-normal text-[var(--text-primary)]">
                                   {primaryName}
                                 </p>
                               </TooltipTrigger>
@@ -272,7 +272,7 @@ export function HistoryTable({
                             {run.runName && run.sourceFileName ? (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <p className="truncate font-mono text-xs text-[var(--text-muted)]">
+                                  <p className="truncate text-xs text-[var(--text-muted)]">
                                     {run.sourceFileName}
                                   </p>
                                 </TooltipTrigger>
@@ -284,35 +284,35 @@ export function HistoryTable({
                           </div>
                         </td>
 
-                        <td className="px-2.5 py-3 font-mono text-xs text-[var(--text-secondary)] whitespace-nowrap lg:px-3">
+                        <td className="px-2.5 py-2 text-xs tabular-nums text-[var(--text-secondary)] whitespace-nowrap lg:px-3">
                           {formatHistoryTimestamp(run.startedAt)}
                         </td>
 
-                        <td className="px-2.5 py-3 font-mono text-xs text-[var(--text-secondary)] whitespace-nowrap lg:px-3">
+                        <td className="px-2.5 py-2 text-xs tabular-nums text-[var(--text-secondary)] whitespace-nowrap lg:px-3">
                           {formatHistoryDuration(run.durationMs)}
                         </td>
 
-                        <td className="px-2.5 py-3 text-center font-mono text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                        <td className="px-2.5 py-2 text-center text-xs tabular-nums text-[var(--text-primary)] whitespace-nowrap">
                           {outcomeSummary.totalTests}
                         </td>
 
-                        <td className="px-2 py-3 text-center font-mono text-xs text-[var(--status-pass-fg)] whitespace-nowrap">
+                        <td className="px-2 py-2 text-center text-xs tabular-nums text-[var(--status-pass-fg)] whitespace-nowrap">
                           {outcomeSummary.passedCount}
                         </td>
 
-                        <td className="px-2 py-3 text-center font-mono text-xs text-[var(--status-fail-fg)] whitespace-nowrap">
+                        <td className="px-2 py-2 text-center text-xs tabular-nums text-[var(--status-fail-fg)] whitespace-nowrap">
                           {outcomeSummary.failedCount}
                         </td>
 
-                        <td className="px-2.5 py-3 whitespace-nowrap lg:px-3">
+                        <td className="px-2.5 py-2 whitespace-nowrap lg:px-3">
                           <StatusBadge status={run.runStatus} />
                         </td>
 
-                        <td className="px-2.5 py-3 whitespace-nowrap lg:px-3">
+                        <td className="px-2.5 py-2 whitespace-nowrap lg:px-3">
                           <ExecutionModeBadge mode={run.executionMode} />
                         </td>
 
-                        <td className="px-2.5 py-3 text-right whitespace-nowrap lg:px-3">
+                        <td className="px-2.5 py-2 text-right whitespace-nowrap lg:px-3">
                           <Button variant="outline" size="sm" asChild>
                             <Link href={detailHref}>
                               View Details
@@ -364,7 +364,7 @@ function SortableHeader({
     <th
       scope="col"
       aria-sort={ariaSort}
-      className="px-2.5 py-3 whitespace-nowrap lg:px-3"
+      className="px-2.5 py-2 whitespace-nowrap lg:px-3"
     >
       <button
         type="button"

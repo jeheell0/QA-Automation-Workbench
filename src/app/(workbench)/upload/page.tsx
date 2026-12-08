@@ -14,8 +14,8 @@ export default function UploadPage() {
   return (
     <PageContainer className="space-y-8">
       <PageHeader
-        title="Workbook Upload"
-        description="Import your test cases, validate the workbook structure, and review the records before preparing them for browser automation."
+        title="Upload Test Cases"
+        description="Import your Excel or CSV workbook, review readiness and validation details, and prepare eligible cases for browser testing."
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href={APP_ROUTES.dashboard}>

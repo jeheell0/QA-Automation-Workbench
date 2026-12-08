@@ -3,47 +3,51 @@
 :root,
 .dark,
 [data-theme="dark"] {
-  /* Core Surfaces — Dark (Midnight Teal & Emerald) */
-  --bg-midnight: #071714;
-  --bg-deep: #050e0c;
-  --surface-elevated: #12231f;
-  --surface-secondary: #172d26;
-  --accent-emerald: #10382f;
-  --border-subtle: #31443d;
-  --header-bg: rgba(5, 14, 12, 0.9);
-  --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  /* Core Surfaces — Dark (Concentrix Deep Ocean Teal & Navy) */
+  --bg-midnight: #002632;
+  --bg-deep: #011a23;
+  --surface-elevated: #052f3d;
+  --surface-secondary: #0a3b4c;
+  --accent-emerald: #003d5b;
+  --border-subtle: #184e61;
+  --header-bg: rgba(1, 26, 35, 0.9);
+  --card-shadow: 0 8px 24px rgba(0, 12, 18, 0.34);
 
-  /* Brand & Interactive Accents */
-  --gold-primary: #d9b45b;
-  --gold-light: #e8cb83;
-  --gold-foreground: #050e0c;
+  /* Brand & Interactive Accents (CNX Turquoise #25E2CC, Deep Teal #003D5B, Restrained Magenta/Orange/Yellow) */
+  --brand-aqua: #25e2cc;
+  --brand-navy: #003d5b;
+  --accent-magenta: #d9468f;
+  --accent-orange: #f59e0b;
+  --gold-primary: #e0b858;
+  --gold-light: #f0d07e;
+  --gold-foreground: #011a23;
 
-  --primary: var(--gold-primary);
-  --primary-hover: var(--gold-light);
-  --primary-foreground: var(--gold-foreground);
+  --primary: var(--brand-aqua);
+  --primary-hover: #53ebda;
+  --primary-foreground: #01202b;
 
   /* Navigation & Accent Badges */
-  --nav-active-bg: #10382f;
-  --nav-active-fg: #e8cb83;
-  --nav-active-border: rgba(217, 180, 91, 0.35);
+  --nav-active-bg: #003d5b;
+  --nav-active-fg: #25e2cc;
+  --nav-active-border: rgba(37, 226, 204, 0.38);
 
-  --gold-badge-bg: rgba(217, 180, 91, 0.14);
-  --gold-badge-fg: #e8cb83;
-  --gold-badge-border: rgba(217, 180, 91, 0.4);
+  --gold-badge-bg: rgba(224, 184, 88, 0.14);
+  --gold-badge-fg: #f0d07e;
+  --gold-badge-border: rgba(224, 184, 88, 0.42);
 
-  --emerald-badge-bg: #10382f;
-  --emerald-badge-fg: #f4f7f5;
-  --emerald-badge-border: #31443d;
+  --emerald-badge-bg: rgba(0, 61, 91, 0.72);
+  --emerald-badge-fg: #e8f8f6;
+  --emerald-badge-border: rgba(37, 226, 204, 0.3);
 
-  --alert-emerald-bg: rgba(16, 56, 47, 0.65);
-  --alert-emerald-fg: #f4f7f5;
-  --alert-emerald-border: #31443d;
-  --alert-emerald-icon: #e8cb83;
+  --alert-emerald-bg: rgba(0, 61, 91, 0.55);
+  --alert-emerald-fg: #eef7f9;
+  --alert-emerald-border: #1d5970;
+  --alert-emerald-icon: #25e2cc;
 
   /* Typography Colors */
-  --text-primary: #f4f7f5;
-  --text-secondary: #b6c7c0;
-  --text-muted: #83968e;
+  --text-primary: #f2f8fa;
+  --text-secondary: #b6cdd4;
+  --text-muted: #829fa8;
 
   /* Semantic Status Tokens (Dark) */
   --status-pass-bg: rgba(34, 197, 94, 0.14);
@@ -58,13 +62,13 @@
   --status-flaky-fg: #fcd34d;
   --status-flaky-border: rgba(252, 211, 77, 0.36);
 
-  --status-cannot-run-bg: rgba(156, 163, 175, 0.14);
+  --status-cannot-run-bg: rgba(148, 163, 184, 0.14);
   --status-cannot-run-fg: #cbd5e1;
   --status-cannot-run-border: rgba(203, 213, 225, 0.28);
 
-  --status-running-bg: rgba(217, 180, 91, 0.16);
-  --status-running-fg: #e8cb83;
-  --status-running-border: rgba(217, 180, 91, 0.42);
+  --status-running-bg: rgba(37, 226, 204, 0.14);
+  --status-running-fg: #5ef0df;
+  --status-running-border: rgba(37, 226, 204, 0.4);
 
   --status-completed-bg: rgba(34, 197, 94, 0.14);
   --status-completed-fg: #6ee7a0;
@@ -74,9 +78,9 @@
   --status-failed-fg: #fca5a5;
   --status-failed-border: rgba(252, 165, 165, 0.34);
 
-  --status-queued-bg: rgba(16, 56, 47, 0.55);
-  --status-queued-fg: #a7c4bc;
-  --status-queued-border: rgba(131, 150, 142, 0.36);
+  --status-queued-bg: rgba(0, 61, 91, 0.6);
+  --status-queued-fg: #a9ccd9;
+  --status-queued-border: rgba(130, 159, 168, 0.36);
 
   /* Semantic Aliases for shadcn/ui Compatibility */
   --background: var(--bg-midnight);
@@ -95,59 +99,63 @@
   --destructive-foreground: #fef2f2;
   --border: var(--border-subtle);
   --input: var(--border-subtle);
-  --ring: var(--gold-primary);
+  --ring: var(--brand-aqua);
   --radius: 0.75rem;
 
-  /* Font Stacks */
-  --font-sans-stack: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont,
-    "Roboto", "Helvetica Neue", Arial, sans-serif;
-  --font-mono-stack: "JetBrains Mono", "Cascadia Code", ui-monospace,
-    SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Font Stacks — Montserrat across the entire UI */
+  --font-sans-stack: var(--font-montserrat), "Montserrat", "Segoe UI",
+    -apple-system, BlinkMacSystemFont, "Roboto", "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono-stack: var(--font-sans-stack);
 }
 
 .light,
 [data-theme="light"] {
-  /* Core Surfaces — Light (Clean Neutral-Sage & Deep Emerald) */
-  --bg-midnight: #f5f8f6;
-  --bg-deep: #eaf1ed;
+  /* Core Surfaces — Light (Clean Ice-Mist & Concentrix Navy-Teal) */
+  --bg-midnight: #f4f8fa;
+  --bg-deep: #e8f1f5;
   --surface-elevated: #ffffff;
-  --surface-secondary: #eef4f0;
-  --accent-emerald: #176b50;
-  --border-subtle: #d8e3dc;
+  --surface-secondary: #edf4f7;
+  --accent-emerald: #003d5b;
+  --border-subtle: #cfe0e7;
   --header-bg: rgba(255, 255, 255, 0.92);
-  --card-shadow: 0 4px 16px rgba(23, 43, 36, 0.06);
+  --card-shadow: 0 4px 16px rgba(0, 45, 68, 0.06);
 
   /* Brand & Interactive Accents */
+  --brand-aqua: #25e2cc;
+  --brand-navy: #003d5b;
+  --accent-magenta: #b82972;
+  --accent-orange: #c26d10;
   --gold-primary: #b58a2c;
   --gold-light: #8d6817;
   --gold-foreground: #ffffff;
 
-  --primary: #176b50;
-  --primary-hover: #10543e;
+  --primary: #003d5b;
+  --primary-hover: #005178;
   --primary-foreground: #ffffff;
 
   /* Navigation & Accent Badges */
-  --nav-active-bg: #e2efe8;
-  --nav-active-fg: #10543e;
-  --nav-active-border: rgba(23, 107, 80, 0.28);
+  --nav-active-bg: #e3f6f4;
+  --nav-active-fg: #003d5b;
+  --nav-active-border: rgba(0, 61, 91, 0.28);
 
   --gold-badge-bg: #fcf6e8;
   --gold-badge-fg: #7d5b12;
   --gold-badge-border: rgba(181, 138, 44, 0.42);
 
-  --emerald-badge-bg: #e7f2ec;
-  --emerald-badge-fg: #10543e;
-  --emerald-badge-border: #bfd6ca;
+  --emerald-badge-bg: #e5f5f3;
+  --emerald-badge-fg: #003d5b;
+  --emerald-badge-border: #a7e4dc;
 
-  --alert-emerald-bg: #edf5f0;
-  --alert-emerald-fg: #172b24;
-  --alert-emerald-border: #c5d9ce;
-  --alert-emerald-icon: #176b50;
+  --alert-emerald-bg: #edf7f6;
+  --alert-emerald-fg: #052330;
+  --alert-emerald-border: #bae3de;
+  --alert-emerald-icon: #003d5b;
 
   /* Typography Colors */
-  --text-primary: #172b24;
-  --text-secondary: #52665c;
-  --text-muted: #5f7168;
+  --text-primary: #052330;
+  --text-secondary: #395664;
+  --text-muted: #58727f;
 
   /* Semantic Status Tokens (Light) */
   --status-pass-bg: #ecfdf3;
@@ -166,9 +174,9 @@
   --status-cannot-run-fg: #334155;
   --status-cannot-run-border: #cbd5e1;
 
-  --status-running-bg: #fcf6e8;
-  --status-running-fg: #7d5b12;
-  --status-running-border: #e5cb8d;
+  --status-running-bg: #e5f7f5;
+  --status-running-fg: #004c6d;
+  --status-running-border: #97e3da;
 
   --status-completed-bg: #ecfdf3;
   --status-completed-fg: #166534;
@@ -178,9 +186,9 @@
   --status-failed-fg: #991b1b;
   --status-failed-border: #fecaca;
 
-  --status-queued-bg: #eaf1ed;
-  --status-queued-fg: #10543e;
-  --status-queued-border: #c3d6cc;
+  --status-queued-bg: #e8f1f5;
+  --status-queued-fg: #003d5b;
+  --status-queued-border: #bfd4df;
 
   /* Semantic Aliases */
   --background: var(--bg-midnight);
@@ -248,9 +256,23 @@
     background-color: var(--bg-midnight);
     color: var(--text-primary);
     font-family: var(--font-sans-stack);
+    font-weight: 400;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-sans-stack);
+  }
+
+  table {
+    font-family: var(--font-sans-stack);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
   }
 
   :focus-visible {
@@ -259,17 +281,18 @@
   }
 }
 
-/* Dashboard hero surface: uses supplied background image in dark mode, clean emerald-tinted surface in light mode */
+/* Dashboard hero surface: restrained right-anchored abstract teal visual in dark mode, clean aqua/navy tinted surface in light mode */
 .workbench-hero-bg {
-  background-color: var(--bg-deep);
+  background-color: #002632;
   background-image:
     linear-gradient(
-      180deg,
-      rgba(5, 14, 12, 0.48) 0%,
-      rgba(5, 14, 12, 0.78) 100%
+      95deg,
+      rgba(0, 38, 50, 0.94) 0%,
+      rgba(0, 38, 50, 0.78) 48%,
+      rgba(0, 38, 50, 0.28) 100%
     ),
-    url("/images/background-hero.webp");
-  background-position: center;
+    url("/images/power-orb-right.png");
+  background-position: right center;
   background-size: cover;
   background-repeat: no-repeat;
 }
@@ -279,28 +302,28 @@
   background-color: var(--surface-elevated);
   background-image:
     radial-gradient(
-      ellipse 70% 80% at 95% 10%,
-      rgba(23, 107, 80, 0.08) 0%,
+      ellipse 65% 80% at 96% 12%,
+      rgba(37, 226, 204, 0.16) 0%,
       transparent 65%
     ),
     radial-gradient(
-      ellipse 55% 60% at 85% 95%,
-      rgba(181, 138, 44, 0.09) 0%,
+      ellipse 55% 65% at 86% 94%,
+      rgba(0, 61, 91, 0.1) 0%,
       transparent 60%
     ),
-    linear-gradient(135deg, #ffffff 0%, #f1f7f3 100%);
+    linear-gradient(135deg, #ffffff 0%, #edf6f8 100%);
 }
 
-/* Login background: full cinematic image in dark mode, softly veiled light surface in light mode */
+/* Login background: centered abstract teal orb in dark mode, softly veiled light surface in light mode */
 .workbench-login-bg {
   background-color: var(--bg-deep);
   background-image:
     linear-gradient(
       180deg,
-      rgba(5, 14, 12, 0.45) 0%,
-      rgba(5, 14, 12, 0.78) 100%
+      rgba(1, 26, 35, 0.52) 0%,
+      rgba(1, 26, 35, 0.82) 100%
     ),
-    url("/images/background-hero.webp");
+    url("/images/power-orb-circular.png");
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -312,16 +335,64 @@
   background-image:
     linear-gradient(
       180deg,
-      rgba(245, 248, 246, 0.88) 0%,
-      rgba(234, 241, 237, 0.94) 100%
+      rgba(244, 248, 250, 0.86) 0%,
+      rgba(232, 241, 245, 0.94) 100%
     ),
-    url("/images/background-hero.webp");
+    url("/images/power-orb-circular.png");
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
 }
 
+@keyframes qa-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qa-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes qa-pulse-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 226, 204, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(37, 226, 204, 0.24);
+  }
+}
+
+.qa-page-enter {
+  animation: qa-fade-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.qa-indeterminate-bar {
+  animation: qa-shimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.qa-upload-glow {
+  animation: qa-pulse-glow 2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .qa-page-enter,
+  .qa-indeterminate-bar,
+  .qa-upload-glow {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {

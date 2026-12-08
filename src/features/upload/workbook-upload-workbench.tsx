@@ -1,18 +1,10 @@
 "use client";
 
 import * as React from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  FileSpreadsheet,
-  Info,
-  LoaderCircle,
-  WandSparkles,
-} from "lucide-react";
+import { AlertCircle, LoaderCircle, WandSparkles } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { ColumnMappingPanel } from "@/features/upload/column-mapping-panel";
 import { ConversionResultsPanel } from "@/features/upload/conversion-results-panel";
 import { FileDropzone } from "@/features/upload/file-dropzone";
@@ -60,7 +52,9 @@ export function WorkbookUploadWorkbench() {
   const [conversionResult, setConversionResult] =
     React.useState<WorkbookConversionResult | null>(null);
   const [isAutomating, setIsAutomating] = React.useState(false);
-  const [automationError, setAutomationError] = React.useState<string | null>(null);
+  const [automationError, setAutomationError] = React.useState<string | null>(
+    null,
+  );
   const [automationResult, setAutomationResult] =
     React.useState<WorkbookAutomationResult | null>(null);
   const [parseError, setParseError] = React.useState<{
@@ -78,14 +72,13 @@ export function WorkbookUploadWorkbench() {
   const [mappingOverride, setMappingOverride] = React.useState<
     ColumnMapping | undefined
   >(undefined);
-  const [manualMappingOpen, setManualMappingOpen] = React.useState<
-    boolean | null
-  >(null);
   const [selectedRecordId, setSelectedRecordId] = React.useState<string | null>(
     null,
   );
+  const [isPreviewMinimized, setIsPreviewMinimized] = React.useState(false);
+  const [isReportMinimized, setIsReportMinimized] = React.useState(false);
 
-  const previewSectionRef = React.useRef<HTMLDivElement | null>(null);
+  const dropzoneRef = React.useRef<HTMLDivElement | null>(null);
 
   const handleReset = React.useCallback(() => {
     setSelectedFile(null);
@@ -103,28 +96,36 @@ export function WorkbookUploadWorkbench() {
     setSelectedSheetName("");
     setHeaderRowOverride(undefined);
     setMappingOverride(undefined);
-    setManualMappingOpen(null);
     setSelectedRecordId(null);
+    setIsPreviewMinimized(false);
+    setIsReportMinimized(false);
   }, []);
 
   const handleRunConversion = React.useCallback(async () => {
-    if (!selectedFile) return;
+    if (!selectedFile || isConverting || isAutomating) return;
+    setIsPreviewMinimized(true);
+    setIsReportMinimized(false);
     setIsConverting(true);
     setConversionError(null);
     setConversionResult(null);
+    setAutomationError(null);
+    setAutomationResult(null);
     try {
       setConversionResult(await runWorkbookConversion(selectedFile));
     } catch (error) {
       setConversionError(
-        error instanceof Error ? error.message : "Pipeline and conversion failed.",
+        error instanceof Error
+          ? error.message
+          : "Test case preparation failed.",
       );
     } finally {
       setIsConverting(false);
     }
-  }, [selectedFile]);
+  }, [selectedFile, isConverting, isAutomating]);
 
   const handleRunAutomation = React.useCallback(async () => {
-    if (!selectedFile) return;
+    if (!selectedFile || isAutomating || isConverting) return;
+    setIsReportMinimized(true);
     setIsAutomating(true);
     setAutomationError(null);
     setAutomationResult(null);
@@ -132,12 +133,12 @@ export function WorkbookUploadWorkbench() {
       setAutomationResult(await runWorkbookAutomation(selectedFile));
     } catch (error) {
       setAutomationError(
-        error instanceof Error ? error.message : "Workbook automation failed.",
+        error instanceof Error ? error.message : "Test execution failed.",
       );
     } finally {
       setIsAutomating(false);
     }
-  }, [selectedFile]);
+  }, [selectedFile, isAutomating, isConverting]);
 
   const runFileImport = React.useCallback(async (file: File) => {
     setSelectedFile(file);
@@ -151,8 +152,9 @@ export function WorkbookUploadWorkbench() {
     setSelectedSheetName("");
     setHeaderRowOverride(undefined);
     setMappingOverride(undefined);
-    setManualMappingOpen(null);
     setSelectedRecordId(null);
+    setIsPreviewMinimized(false);
+    setIsReportMinimized(false);
     setReadProgress(0);
     setParsingPhase("reading");
 
@@ -163,13 +165,12 @@ export function WorkbookUploadWorkbench() {
       });
 
       setParsingPhase("validating");
-      const initialResult = processParsedWorksheet(parsed, {
+      processParsedWorksheet(parsed, {
         sheetName: parsed.selectedSheetName,
       });
 
       setParsedWorkbook(parsed);
       setSelectedSheetName(parsed.selectedSheetName);
-      setManualMappingOpen(initialResult.needsMappingConfirmation);
     } catch (err) {
       if (err instanceof WorkbookImportError) {
         const nonRecoverableCodes = new Set([
@@ -225,8 +226,8 @@ export function WorkbookUploadWorkbench() {
       setHeaderRowOverride(undefined);
       setMappingOverride(undefined);
       setSelectedRecordId(null);
-      const nextResult = processParsedWorksheet(parsedWorkbook, { sheetName });
-      setManualMappingOpen(nextResult.needsMappingConfirmation);
+      setIsPreviewMinimized(false);
+      setIsReportMinimized(false);
     },
     [parsedWorkbook],
   );
@@ -255,66 +256,65 @@ export function WorkbookUploadWorkbench() {
     setMappingOverride(undefined);
   }, []);
 
-  const handleJumpToRecords = React.useCallback(() => {
-    previewSectionRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, []);
+  const handleReplaceFileAction = React.useCallback(() => {
+    handleReset();
+    dropzoneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [handleReset]);
 
-  const isParsing = parsingPhase !== "idle" || isConverting || isAutomating;
-  const showMappingPanel =
-    manualMappingOpen ?? processingResult?.needsMappingConfirmation ?? false;
-
+  const isLocalParsing = parsingPhase !== "idle";
+  const isBusy = isLocalParsing || isConverting || isAutomating;
+  const needsAutomaticMappingFix = Boolean(
+    processingResult?.needsMappingConfirmation,
+  );
   const selectedRecord =
     processingResult?.records.find((r) => r.id === selectedRecordId) ?? null;
+  const isXlsxFile = Boolean(
+    selectedFile?.name.toLocaleLowerCase().endsWith(".xlsx"),
+  );
 
-  // Derive accurate file card status & concise supporting message
   let fileCardStatus: UploadedFileStatus = "selected";
-  let fileCardDetail = "Queued for local parsing";
+  let fileCardDetail = "Waiting to open file";
 
   if (parsingPhase === "reading") {
     fileCardStatus = "reading";
-    fileCardDetail = "Reading file bytes locally in your browser";
+    fileCardDetail = "Reading file bytes in your browser";
   } else if (parsingPhase === "parsing") {
     fileCardStatus = "parsing";
-    fileCardDetail = "Parsing workbook sheets and detecting headers";
+    fileCardDetail = "Opening workbook and detecting columns";
   } else if (parsingPhase === "validating") {
     fileCardStatus = "validating";
-    fileCardDetail = "Normalizing records and validating required fields";
-  } else if (isConverting) {
-    fileCardStatus = "validating";
-    fileCardDetail = "Running the server-side workbook pipeline and conversion";
-  } else if (isAutomating) {
-    fileCardStatus = "validating";
-    fileCardDetail = "Executing Playwright cases and writing workbook results";
+    fileCardDetail = "Normalizing rows and checking readiness";
   } else if (parseError) {
     fileCardStatus = "failed";
     fileCardDetail = parseError.message;
   } else if (processingResult) {
     const { summary } = processingResult;
-    const hasBlockingOrWarnings =
-      summary.errorCount > 0 ||
-      summary.warningCount > 0 ||
+    const issueTotal = summary.errorCount + summary.warningCount;
+    const hasAttentionItems =
+      issueTotal > 0 ||
       processingResult.needsMappingConfirmation ||
       summary.incompleteCount > 0 ||
       summary.invalidCount > 0;
 
-    if (hasBlockingOrWarnings) {
+    if (hasAttentionItems) {
       fileCardStatus = "needs_attention";
-      fileCardDetail = `${summary.totalDataRecords} record${summary.totalDataRecords === 1 ? "" : "s"} parsed · ${summary.readyForReviewCount} ready for review · ${summary.errorCount + summary.warningCount} issue${summary.errorCount + summary.warningCount === 1 ? "" : "s"}`;
+      fileCardDetail = `${summary.totalDataRecords} record${summary.totalDataRecords === 1 ? "" : "s"} imported · ${summary.readyForReviewCount} ready for review · ${issueTotal} issue${issueTotal === 1 ? "" : "s"}`;
     } else {
       fileCardStatus = "ready";
-      fileCardDetail = `${summary.totalDataRecords} record${summary.totalDataRecords === 1 ? "" : "s"} parsed cleanly and ready for review`;
+      fileCardDetail = `${summary.totalDataRecords} test case${summary.totalDataRecords === 1 ? "" : "s"} ready for review`;
     }
   }
 
   return (
     <div className="space-y-6">
-      {/* 1. Prominent Drop Zone */}
-      <FileDropzone
-        hasSelectedFile={selectedFileMeta !== null}
-        hasError={parseError !== null}
-        isParsing={isParsing}
-        onFileSelected={runFileImport}
-      />
+      <div ref={dropzoneRef}>
+        <FileDropzone
+          selectedFileName={selectedFileMeta?.name ?? null}
+          hasError={parseError !== null}
+          isParsing={isBusy}
+          onFileSelected={runFileImport}
+        />
+      </div>
 
       {/* Live status region for screen readers */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
@@ -323,8 +323,8 @@ export function WorkbookUploadWorkbench() {
           : "No workbook selected."}
       </div>
 
-      {/* 2. Modern Selected-File Card */}
-      {selectedFileMeta ? (
+      {/* Dedicated local file loading / status indicator */}
+      {selectedFileMeta && (isLocalParsing || parseError || !parsedWorkbook) ? (
         <UploadedFileCard
           fileName={selectedFileMeta.name}
           fileSize={selectedFileMeta.size}
@@ -332,20 +332,18 @@ export function WorkbookUploadWorkbench() {
           readProgress={readProgress}
           statusDetail={fileCardDetail}
           canRetry={Boolean(parseError?.recoverable && selectedFile)}
-          canJumpToRecords={Boolean(processingResult)}
           onRetry={
             selectedFile ? () => void runFileImport(selectedFile) : undefined
           }
-          onJumpToRecords={handleJumpToRecords}
           onRemove={handleReset}
         />
       ) : null}
 
-      {/* 3. Parse Failure Alert */}
+      {/* Parse Failure Alert */}
       {parseError ? (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" aria-hidden="true" />
-          <AlertTitle>Unable to Process Selected File</AlertTitle>
+          <AlertTitle>Unable to Open File</AlertTitle>
           <AlertDescription className="space-y-1">
             <p>{parseError.message}</p>
             {parseError.remediation ? (
@@ -355,159 +353,97 @@ export function WorkbookUploadWorkbench() {
         </Alert>
       ) : null}
 
-      {conversionError ? (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" aria-hidden="true" />
-          <AlertTitle>Pipeline or Conversion Failed</AlertTitle>
-          <AlertDescription>{conversionError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {/* 4. Compact Workbook Guidance (focused initial view when no file is parsed) */}
-      {!parsedWorkbook ? (
-        <Card className="bg-[var(--surface-elevated)]/80">
-          <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                <FileSpreadsheet
-                  className="h-4 w-4 text-[var(--primary)]"
-                  aria-hidden="true"
-                />
-                <span>Recommended Workbook Columns</span>
-              </div>
-              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                Include{" "}
-                <strong className="font-semibold text-[var(--text-primary)]">
-                  Test Case Title
-                </strong>
-                ,{" "}
-                <strong className="font-semibold text-[var(--text-primary)]">
-                  Test Steps
-                </strong>
-                , and{" "}
-                <strong className="font-semibold text-[var(--text-primary)]">
-                  Expected Result
-                </strong>{" "}
-                as required fields, alongside optional{" "}
-                <span className="font-medium text-[var(--text-primary)]">
-                  Test Case ID, Preconditions, Test Data, Priority,
-                </span>{" "}
-                and{" "}
-                <span className="font-medium text-[var(--text-primary)]">
-                  Tags
-                </span>
-                .
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                <Info
-                  className="h-4 w-4 text-[var(--primary)]"
-                  aria-hidden="true"
-                />
-                <span>Flexible Format Support</span>
-              </div>
-              <ul className="space-y-1 text-xs text-[var(--text-secondary)]">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    Detects title rows above headers &amp; common column aliases
-                  </span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    Preserves multiline step cells &amp; unmapped source columns
-                  </span>
-                </li>
-              </ul>
-              <div className="pt-0.5">
-                <Badge variant="muted" className="text-[11px]">
-                  Local Review Only · No Browser Tests Executed Here
-                </Badge>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {/* 5. Import Summary, Validation, Mapping & Preview */}
-      {parsedWorkbook && processingResult && activeWorksheet ? (
+      {/* Parsed Workbook Summary, Validation, Preview & Preparation */}
+      {parsedWorkbook && processingResult && activeWorksheet && selectedFileMeta ? (
         <div className="space-y-6">
           <ImportSummaryBar
+            fileName={selectedFileMeta.name}
+            fileSize={selectedFileMeta.size}
             parsed={parsedWorkbook}
             result={processingResult}
-            showMappingPanel={showMappingPanel}
-            onToggleMappingPanel={() =>
-              setManualMappingOpen((prev) => !(prev ?? showMappingPanel))
-            }
             onSelectSheet={handleSelectSheet}
+            onReplaceFile={handleReplaceFileAction}
           />
 
-          {showMappingPanel ? (
-            <ColumnMappingPanel
-              worksheet={activeWorksheet}
-              result={processingResult}
-              onChangeHeaderRow={handleChangeHeaderRow}
-              onChangeMapping={handleChangeMapping}
-              onResetAutoMapping={handleResetAutoMapping}
-            />
+          {/* Only surface column confirmation automatically when auto-detection cannot resolve required columns */}
+          {needsAutomaticMappingFix ? (
+            <div className="space-y-3">
+              <Alert variant="warning">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
+                <AlertTitle>Column Confirmation Needed</AlertTitle>
+                <AlertDescription>
+                  Some required columns (Test Case Title, Test Steps, or
+                  Expected Result) could not be matched automatically. Select the
+                  matching columns below to continue reviewing your workbook.
+                </AlertDescription>
+              </Alert>
+              <ColumnMappingPanel
+                worksheet={activeWorksheet}
+                result={processingResult}
+                onChangeHeaderRow={handleChangeHeaderRow}
+                onChangeMapping={handleChangeMapping}
+                onResetAutoMapping={handleResetAutoMapping}
+              />
+            </div>
           ) : null}
 
           <ValidationPanel issues={processingResult.allIssues} />
 
-          <div ref={previewSectionRef} id="imported-records-preview">
-            <TestCasePreviewTable
-              records={processingResult.records}
-              mapping={processingResult.mapping}
-              onInspectRecord={setSelectedRecordId}
-            />
-          </div>
+          <TestCasePreviewTable
+            key={`${selectedFileMeta.name}:${selectedSheetName}:${processingResult.records.length}`}
+            records={processingResult.records}
+            isMinimized={isPreviewMinimized}
+            onToggleMinimize={() => setIsPreviewMinimized((prev) => !prev)}
+            onInspectRecord={setSelectedRecordId}
+          />
 
+          {/* Prepare Test Cases Action Card */}
           <Card>
-            <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm font-semibold text-[var(--text-primary)]">Continue to server-side pipeline and conversion</p>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  The worker processes every eligible worksheet, then converts
-                  cases into READY or review statuses. Only .xlsx files are
-                  supported in this workflow.
+            <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  Prepare Test Cases
+                </p>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {isXlsxFile
+                    ? "Validate your workbook and prepare eligible test cases for automation."
+                    : "Automated test preparation currently requires an .xlsx workbook. Upload an .xlsx file to prepare and run browser tests."}
                 </p>
               </div>
               <Button
                 type="button"
                 onClick={() => void handleRunConversion()}
-                disabled={
-                  !selectedFile ||
-                  !selectedFile.name.toLocaleLowerCase().endsWith(".xlsx") ||
-                  isConverting
-                }
+                disabled={!selectedFile || !isXlsxFile || isConverting || isAutomating}
               >
                 {isConverting ? (
-                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                  <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <WandSparkles aria-hidden="true" />
+                  <WandSparkles className="h-4 w-4" aria-hidden="true" />
                 )}
-                {isConverting
-                  ? "Running Pipeline & Conversion"
-                  : "Run Pipeline & Conversion"}
+                {isConverting ? "Preparing Test Cases…" : "Prepare Test Cases"}
               </Button>
             </CardContent>
           </Card>
 
+          {conversionError ? (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              <AlertTitle>Test Case Preparation Failed</AlertTitle>
+              <AlertDescription>{conversionError}</AlertDescription>
+            </Alert>
+          ) : null}
+
           {conversionResult ? (
             <ConversionResultsPanel
+              key={`${conversionResult.sourceFileName}:${conversionResult.pipeline.totalTestCases}:${conversionResult.summary.convertedReady}:${conversionResult.summary.needsClarification}`}
               result={conversionResult}
+              isConverting={isConverting}
               isAutomating={isAutomating}
               automationError={automationError}
               automationResult={automationResult}
+              isMinimized={isReportMinimized}
+              onToggleMinimize={() => setIsReportMinimized((prev) => !prev)}
+              onRetryConversion={() => void handleRunConversion()}
               onProceedAutomation={() => void handleRunAutomation()}
             />
           ) : null}

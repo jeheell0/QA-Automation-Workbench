@@ -62,9 +62,9 @@ export function WorkbenchHeader() {
           onClick={() => setMobileMenuOpen(false)}
           className="flex min-w-0 items-center gap-2.5 rounded-lg text-sm font-semibold tracking-tight text-[var(--text-primary)]"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[#00263A]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[#022631]">
             <Image
-              src="/images/concentrix-logo.jpg"
+              src="/images/cnx-hd-logo.png"
               alt="Concentrix logo"
               width={32}
               height={32}

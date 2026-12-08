@@ -5,6 +5,7 @@ import {
   AlertCircle,
   CheckCircle2,
   FileSpreadsheet,
+  Globe,
   Info,
   LoaderCircle,
   WandSparkles,
@@ -13,6 +14,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ColumnMappingPanel } from "@/features/upload/column-mapping-panel";
 import { ConversionResultsPanel } from "@/features/upload/conversion-results-panel";
 import { FileDropzone } from "@/features/upload/file-dropzone";
@@ -24,10 +27,6 @@ import {
   type UploadedFileStatus,
 } from "@/features/upload/uploaded-file-card";
 import { ValidationPanel } from "@/features/upload/validation-panel";
-import {
-  UrlInspectorPlaceholder,
-  type UrlInspectorHandle,
-} from "@/features/upload/url-inspector-placeholder";
 import {
   parseBrowserWorkbookFile,
   processParsedWorksheet,
@@ -47,11 +46,7 @@ import type {
   ParsedWorkbookResult,
 } from "@/types";
 
-function extractWorkbookUrls(parsed: ParsedWorkbookResult): {
-  urls: string[];
-  origins: string[];
-} {
-  const urlSet = new Set<string>();
+function extractWorkbookOrigins(parsed: ParsedWorkbookResult): string[] {
   const originSet = new Set<string>();
   const urlKeyPattern = /\bURL\s*[:=]\s*(https?:\/\/[^\s"'<>`)\]},;]+)/gi;
   const generalUrlPattern = /https?:\/\/[^\s"'<>`)\]},;]+/gi;
@@ -66,7 +61,6 @@ function extractWorkbookUrls(parsed: ParsedWorkbookResult): {
         !parsedUrl.username &&
         !parsedUrl.password
       ) {
-        urlSet.add(parsedUrl.toString());
         originSet.add(parsedUrl.origin);
       }
     } catch {
@@ -88,10 +82,7 @@ function extractWorkbookUrls(parsed: ParsedWorkbookResult): {
     }
   }
 
-  return {
-    urls: Array.from(urlSet),
-    origins: Array.from(originSet),
-  };
+  return Array.from(originSet);
 }
 
 export function WorkbookUploadWorkbench() {
@@ -112,7 +103,6 @@ export function WorkbookUploadWorkbench() {
     React.useState<WorkbookConversionResult | null>(null);
   const [isAutomating, setIsAutomating] = React.useState(false);
   const [allowedOrigins, setAllowedOrigins] = React.useState("");
-  const [detectedWorkbookUrls, setDetectedWorkbookUrls] = React.useState<string[]>([]);
   const [automationError, setAutomationError] = React.useState<string | null>(null);
   const [automationResult, setAutomationResult] =
     React.useState<WorkbookAutomationResult | null>(null);
@@ -139,7 +129,6 @@ export function WorkbookUploadWorkbench() {
   );
 
   const previewSectionRef = React.useRef<HTMLDivElement | null>(null);
-  const inspectorRef = React.useRef<UrlInspectorHandle | null>(null);
 
   const handleReset = React.useCallback(() => {
     setSelectedFile(null);
@@ -159,7 +148,6 @@ export function WorkbookUploadWorkbench() {
     setMappingOverride(undefined);
     setManualMappingOpen(null);
     setSelectedRecordId(null);
-    setDetectedWorkbookUrls([]);
   }, []);
 
   const handleRunConversion = React.useCallback(async () => {
@@ -226,14 +214,9 @@ export function WorkbookUploadWorkbench() {
       setSelectedSheetName(parsed.selectedSheetName);
       setManualMappingOpen(initialResult.needsMappingConfirmation);
 
-      const extracted = extractWorkbookUrls(parsed);
-      setDetectedWorkbookUrls(extracted.urls);
-      const originsString = extracted.origins.join(", ");
-      if (originsString) {
-        setAllowedOrigins(originsString);
-      }
-      if (extracted.urls[0]) {
-        inspectorRef.current?.scanUrl(extracted.urls[0], originsString);
+      const origins = extractWorkbookOrigins(parsed);
+      if (origins.length > 0) {
+        setAllowedOrigins(origins.join(", "));
       }
     } catch (err) {
       if (err instanceof WorkbookImportError) {
@@ -579,12 +562,31 @@ export function WorkbookUploadWorkbench() {
         </div>
       ) : null}
 
-      <UrlInspectorPlaceholder
-        ref={inspectorRef}
-        allowedOrigins={allowedOrigins}
-        onAllowedOriginsChange={setAllowedOrigins}
-        detectedUrls={detectedWorkbookUrls}
-      />
+      <Card>
+        <CardContent className="space-y-2 p-5">
+          <Label
+            htmlFor="qa-allowed-origins-input"
+            className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]"
+          >
+            <Globe className="h-4 w-4 text-[var(--gold-primary)]" aria-hidden="true" />
+            QA Allowed Origins
+          </Label>
+          <Input
+            id="qa-allowed-origins-input"
+            type="text"
+            placeholder="https://www.saucedemo.com, https://harayabank.zendesk.com"
+            value={allowedOrigins}
+            onChange={(event) => setAllowedOrigins(event.target.value)}
+            disabled={isAutomating}
+          />
+          <p className="text-xs text-[var(--text-secondary)]">
+            Comma-separated HTTP(S) origins applied dynamically when running workbook automation
+            (auto-filled from uploaded workbook URLs; full URLs are normalized to origins
+            automatically). Leave blank to auto-extract on the server or fall back to{" "}
+            <code>apps/worker/.env</code>.
+          </p>
+        </CardContent>
+      </Card>
 
       <RecordDetailDialog
         record={selectedRecord}

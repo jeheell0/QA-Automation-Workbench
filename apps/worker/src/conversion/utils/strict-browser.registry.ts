@@ -7,12 +7,13 @@ type Input = {
   testData?: string | null | undefined;
 };
 type Item = Record<string, unknown>;
-type Locator = { strategy: "css" | "role" | "label" | "text"; value: string; name?: string; exact?: boolean };
+type Locator = { strategy: "css" | "xpath" | "role" | "label" | "text"; value: string; name?: string; exact?: boolean };
 const quoted = '"(?:[^"\\\\\\r\\n]|\\\\["\\\\/bfnrt]|\\\\u[0-9a-fA-F]{4})*"';
 const placeholder = /^(?:tbd|tba|n\/a|to be (?:confirmed|determined|defined|provided)|\?\?\?)$|\{\{[^}]*\}\}|<[^<>]+>/i;
 const keyName = /^[A-Za-z][A-Za-z0-9 _-]*$/;
 const keyOf = (value: string) => value.trim().toLowerCase();
-const lines = (text?: string | null) => (text ?? "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+const lines = (text?: string | null) => (text ?? "").split(/\r?\n/).map(s => s.trim()).filter(s => Boolean(s) && !/^```(?:\s*\[cite:\s*[\d,\s]+\])?$/i.test(s));
+const ORDINAL_INDEX: Record<string, number> = { first: 1, '1st': 1, second: 2, '2nd': 2, third: 3, '3rd': 3, fourth: 4, '4th': 4, fifth: 5, '5th': 5 };
 function fail(reason: string): never { throw new Error(reason); }
 function literal(raw: string): string {
   if (!new RegExp(`^${quoted}$`).test(raw)) fail('Use a double-quoted JSON string.');
@@ -83,6 +84,7 @@ export const STRICT_BROWSER_ACTIONS: Record<string, { method: string; rules: Rul
   },
   click: {
     method: 'locator.click', rules: [
+      { syntax: 'Click the Nth dropdown menu', pattern: /^Click (?:the )?(first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th) dropdown(?: menu)?$/i, parse: m => locAction('click', { strategy: 'xpath', value: `(//*[@role="combobox"])[${ORDINAL_INDEX[m[1]!.toLowerCase()] ?? 1}]` }) },
       { syntax: 'Click button "NAME"', pattern: new RegExp(`^Click (button|link|tab) (${quoted})$`, 'i'), parse: m => locAction('click', role(m[1]!, m[2]!)) },
       { syntax: 'Click "TEXT"', pattern: new RegExp(`^Click (${quoted})$`, 'i'), parse: m => locAction('click', named('text', m[1]!)) },
       { syntax: 'Click SELECTOR', pattern: /^Click (.+)$/i, parse: m => locAction('click', css(m[1]!)) },
@@ -90,6 +92,7 @@ export const STRICT_BROWSER_ACTIONS: Record<string, { method: string; rules: Rul
   },
   fill: {
     method: 'locator.fill', rules: [
+      { syntax: 'Fill "LABEL" field with "VALUE"', pattern: new RegExp(`^Fill (${quoted}) field with (${quoted})$`, 'i'), parse: m => locAction('fill', { strategy: 'label', value: literal(m[1]!), exact: false }, { value: literal(m[2]!) }) },
       { syntax: 'Fill SELECTOR with "VALUE" / KEY from Test Data', pattern: /^Fill (.+?) with (.+)$/i, parse: (m, d) => locAction('fill', css(m[1]!), { value: fillValue(m[2]!, d) }) },
     ]
   },
@@ -113,7 +116,9 @@ export const STRICT_BROWSER_ASSERTIONS: Rule[] = [
   { syntax: 'URL is URL / URL equals URL', pattern: /^URL (?:is|equals) (\S+)$/i, parse: m => ({ type: 'url', expected: url(m[1]!), match: 'exact' }) },
   { syntax: 'URL contains URL', pattern: /^URL contains (\S+)$/i, parse: m => ({ type: 'url', expected: url(m[1]!), match: 'contains' }) },
   { syntax: 'The text "TEXT" is displayed', pattern: new RegExp(`^The text (${quoted}) is (?:displayed|visible)$`, 'i'), parse: m => locAction('visible', named('text', m[1]!)) },
-  { syntax: 'The NAME ROLE is visible', pattern: /^The ([A-Za-z0-9][A-Za-z0-9 _-]*) (heading|button|link|tab|checkbox|dialog|banner|alert) is (visible|hidden)$/i, parse: m => locAction(m[3]!.toLowerCase(), role(m[2]!, JSON.stringify(m[1]!))) },
+  { syntax: 'The NAME ROLE is visible|hidden|enabled|disabled', pattern: new RegExp(`^The (${quoted}|[A-Za-z0-9][A-Za-z0-9 _-]*) (heading|button|link|tab|checkbox|dialog|banner|alert) is (visible|hidden|enabled|disabled)$`, 'i'), parse: m => locAction(m[3]!.toLowerCase(), role(m[2]!, m[1]!.startsWith('"') ? m[1]! : JSON.stringify(m[1]!))) },
+  { syntax: '"LABEL" field is visible|hidden|enabled|disabled', pattern: new RegExp(`^(?:The )?(${quoted}) field is (visible|hidden|enabled|disabled)$`, 'i'), parse: m => locAction(m[2]!.toLowerCase(), named('label', m[1]!)) },
+  { syntax: '"LABEL" field has value "VALUE"', pattern: new RegExp(`^(?:The )?(${quoted}) field has value (${quoted})$`, 'i'), parse: m => locAction('value', named('label', m[1]!), { expected: literal(m[2]!) }) },
   { syntax: 'SELECTOR is visible|hidden|enabled|disabled', pattern: /^(.+?) is (visible|hidden|enabled|disabled)$/i, parse: m => locAction(m[2]!.toLowerCase(), css(m[1]!)) },
   { syntax: 'SELECTOR displays "TEXT" / SUBJECT displays "TEXT"', pattern: new RegExp(`^(.+?) (displays|contains) (${quoted})$`, 'i'), parse: (m, d) => { let locator: Locator; if (keyName.test(m[1]!)) locator = css(dataValue(d, `${m[1]} selector`)); else locator = css(m[1]!); const expected = literal(m[3]!); if (!expected.length) fail('Text assertion must be nonempty.'); return locAction('text', locator, { expected, match: m[2]!.toLowerCase() === 'contains' ? 'contains' : 'exact' }); } },
   { syntax: 'SELECTOR has value "VALUE"', pattern: new RegExp(`^(.+?) has value (${quoted})$`, 'i'), parse: m => locAction('value', css(m[1]!), { expected: literal(m[2]!) }) },

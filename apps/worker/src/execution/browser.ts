@@ -34,9 +34,23 @@ export async function runAction(page: Page, action: PlannedAction, origins: Read
         case "click":
             await target.click({ timeout });
             break;
-        case "fill":
-            await target.fill(action.value, { timeout });
+        case "fill": {
+            let fillTarget = target;
+            if (action.locator.strategy === "label") {
+                const count = await target.count();
+                if (count > 1) {
+                    const visibleIndices: number[] = [];
+                    for (let i = 0; i < count; i += 1) {
+                        if (await target.nth(i).isVisible()) visibleIndices.push(i);
+                    }
+                    if (visibleIndices.length === 1) {
+                        fillTarget = target.nth(visibleIndices[0]!);
+                    }
+                }
+            }
+            await fillTarget.fill(action.value, { timeout });
             break;
+        }
         // v4 stores a value, not a label. Never guess between the two.
         case "select":
             await target.selectOption({ value: action.value }, { timeout });

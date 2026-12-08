@@ -149,9 +149,15 @@ function parseAutomationResult(value: unknown): WorkbookAutomationResult {
   };
 }
 
-export async function runWorkbookAutomation(file: File): Promise<WorkbookAutomationResult> {
+export async function runWorkbookAutomation(
+  file: File,
+  allowedOrigins?: string,
+): Promise<WorkbookAutomationResult> {
   const body = new FormData();
   body.set("workbook", file);
+  if (allowedOrigins?.trim()) {
+    body.set("allowedOrigins", allowedOrigins.trim());
+  }
 
   const response = await fetch("/api/automation", {
     method: "POST",

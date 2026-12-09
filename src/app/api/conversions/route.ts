@@ -1,7 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { PlaywrightInstructionFileSchema } from "../../../../apps/worker/src/conversion/schemas/instruction.schema.ts";
+import { buildUserScopedArtifactBase } from "@/lib/supabase/api-auth-core";
+import { requireApiUser } from "@/lib/supabase/require-api-user";
 import type { ConversionStatus } from "@/services/upload/conversion-service";
 import { runWorkerCommand } from "@/services/upload/worker-command";
 
@@ -159,7 +162,28 @@ function withArtifactLock<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const formData = await request.formData();
+  const auth = await requireApiUser();
+  if (!auth.ok) {
+    return auth.response;
+  }
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return Response.json(
+      { error: "Submit the workbook as multipart form data." },
+      { status: 400 },
+    );
+  }
+
+  if (formData.has("userId") || formData.has("user_id")) {
+    return Response.json(
+      { error: "Client-supplied user identifiers are not permitted." },
+      { status: 400 },
+    );
+  }
+
   const upload = formData.get("workbook");
 
   if (!(upload instanceof File)) {
@@ -188,14 +212,21 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "qa-workbench-"));
+  const conversionRunId = randomUUID();
   const safeUploadName = path.basename(upload.name.replace(/\\/g, "/"))
     .replace(/[<>:"|?*\x00-\x1f]/g, "_");
   const workbookBaseName = path.basename(safeUploadName, path.extname(safeUploadName));
   const workbookPath = path.join(temporaryDirectory, "upload.xlsx");
   const temporaryPipelineDirectory = path.join(temporaryDirectory, "pipeline");
   const workerDirectory = path.join(process.cwd(), "apps", "worker");
-  const pipelineArtifactsDirectory = path.join(workerDirectory, "artifacts", "pipeline");
-  const conversionArtifactsDirectory = path.join(workerDirectory, "artifacts", "conversion");
+  const userConversionRoot = buildUserScopedArtifactBase(
+    workerDirectory,
+    "conversions",
+    auth.user.id,
+    conversionRunId,
+  );
+  const pipelineArtifactsDirectory = path.join(userConversionRoot, "pipeline");
+  const conversionArtifactsDirectory = path.join(userConversionRoot, "conversion");
   const temporaryPipelineJsonPath = path.join(temporaryPipelineDirectory, "upload.pipeline.json");
   const temporaryPipelineWorkbookPath = path.join(temporaryPipelineDirectory, "upload.pipeline.xlsx");
   const pipelineJsonPath = path.join(
@@ -214,22 +245,18 @@ export async function POST(request: Request): Promise<Response> {
     conversionArtifactsDirectory,
     `${path.basename(pipelineJsonPath, ".pipeline.json")}.playwright-instructions.json`,
   );
-  const pipelineJsonArgument = `.${path.sep}${path.join(
-    "artifacts",
-    "pipeline",
-    path.basename(pipelineJsonPath),
-  )}`;
 
   try {
     await writeFile(workbookPath, new Uint8Array(await upload.arrayBuffer()));
     const { pipeline, conversion, instructionCases } = await withArtifactLock(async () => {
       await runWorkerCommand("pipeline", [workbookPath, temporaryPipelineDirectory]);
       await mkdir(pipelineArtifactsDirectory, { recursive: true });
+      await mkdir(conversionArtifactsDirectory, { recursive: true });
       await copyFile(temporaryPipelineJsonPath, pipelineJsonPath);
       await copyFile(temporaryPipelineWorkbookPath, pipelineWorkbookPath);
       const pipelineResult = parsePipelineResult(await readJsonFile(pipelineJsonPath));
 
-      await runWorkerCommand("conversion", [pipelineJsonArgument]);
+      await runWorkerCommand("conversion", [pipelineJsonPath, conversionArtifactsDirectory]);
       const conversionResult = parseConversionReport(await readJsonFile(conversionReportPath));
       const instructionFile = PlaywrightInstructionFileSchema.parse(
         await readJsonFile(instructionFilePath),

@@ -4,7 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Menu, X } from "lucide-react";
+import { AlertCircle, Loader2, LogOut, Menu, X } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { WorkbenchNavigation } from "@/components/layout/workbench-navigation";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,7 @@ export function WorkbenchHeader() {
   const { session, signOut } = useAuthSession();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [isSigningOut, setIsSigningOut] = React.useState(false);
+  const [signOutError, setSignOutError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!mobileMenuOpen) {
@@ -42,16 +43,48 @@ export function WorkbenchHeader() {
     if (isSigningOut) {
       return;
     }
+    setSignOutError(null);
     setIsSigningOut(true);
     try {
       const result = await signOut();
       if (result.ok) {
         setMobileMenuOpen(false);
         router.push(APP_ROUTES.login);
+        router.refresh();
+        return;
       }
+      setSignOutError(result.message);
     } finally {
       setIsSigningOut(false);
     }
+  };
+
+  const renderSessionControls = (badgeClassName: string) => {
+    if (session.status !== "authenticated") {
+      return null;
+    }
+    return (
+      <>
+        <Badge variant="emerald" className={badgeClassName}>
+          {session.user.displayName || session.user.identifier}
+        </Badge>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isSigningOut}
+          aria-busy={isSigningOut}
+          onClick={handleSignOut}
+        >
+          {isSigningOut ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          {isSigningOut ? "Signing out..." : "Sign Out"}
+        </Button>
+      </>
+    );
   };
 
   return (
@@ -83,20 +116,8 @@ export function WorkbenchHeader() {
           <ThemeToggle />
 
           {session.status === "authenticated" ? (
-            <div className="hidden items-center gap-2 xl:flex">
-              <Badge variant="emerald">
-                {session.user.displayName || session.user.identifier}
-              </Badge>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isSigningOut}
-                onClick={handleSignOut}
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                Sign Out
-              </Button>
+            <div className="hidden items-center gap-2 lg:flex">
+              {renderSessionControls("max-w-[160px] truncate")}
             </div>
           ) : null}
 
@@ -134,21 +155,30 @@ export function WorkbenchHeader() {
             />
             {session.status === "authenticated" ? (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)]/70 pt-3">
-                <Badge variant="emerald">
-                  {session.user.displayName || session.user.identifier}
-                </Badge>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isSigningOut}
-                  onClick={handleSignOut}
-                >
-                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  Sign Out
-                </Button>
+                {renderSessionControls("max-w-[200px] truncate")}
               </div>
             ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {signOutError ? (
+        <div
+          role="alert"
+          className="border-t border-[var(--status-fail-border)] bg-[var(--status-fail-bg)] px-4 py-2 text-xs text-[var(--status-fail-fg)] sm:px-6 lg:px-8"
+        >
+          <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3">
+            <span className="flex items-center gap-2">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {signOutError}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSignOutError(null)}
+              className="rounded px-1.5 py-0.5 text-[11px] font-medium hover:underline"
+            >
+              Dismiss
+            </button>
           </div>
         </div>
       ) : null}

@@ -3,6 +3,11 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/
 import os from "node:os";
 import path from "node:path";
 import * as XLSX from "xlsx";
+import {
+  buildUserScopedArtifactBase,
+  verifyWorkbookOwnership,
+} from "@/lib/supabase/api-auth-core";
+import { requireApiUser } from "@/lib/supabase/require-api-user";
 import { runWorkerCommand } from "@/services/upload/worker-command";
 
 export const runtime = "nodejs";
@@ -78,6 +83,11 @@ function extractOriginsFromWorkbookBuffer(buffer: Uint8Array): string {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const auth = await requireApiUser();
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   let formData: FormData;
   try {
     formData = await request.formData();
@@ -87,8 +97,36 @@ export async function POST(request: Request): Promise<Response> {
       { status: 400 },
     );
   }
+
+  if (formData.has("userId") || formData.has("user_id")) {
+    return Response.json(
+      { error: "Client-supplied user identifiers are not permitted." },
+      { status: 400 },
+    );
+  }
+
   const upload = formData.get("workbook");
   const rawAllowedOrigins = formData.get("allowedOrigins");
+  const rawWorkbookId = formData.get("workbookId");
+
+  let validatedWorkbookId: string | null = null;
+  if (typeof rawWorkbookId === "string" && rawWorkbookId.trim().length > 0) {
+    const ownership = await verifyWorkbookOwnership(
+      async (workbookId) => {
+        const { data, error } = await auth.supabase
+          .from("workbooks")
+          .select("id, user_id")
+          .eq("id", workbookId)
+          .maybeSingle();
+        return { workbook: data, error };
+      },
+      { workbookId: rawWorkbookId.trim(), userId: auth.user.id },
+    );
+    if (!ownership.ok) {
+      return Response.json({ error: ownership.error }, { status: ownership.status });
+    }
+    validatedWorkbookId = ownership.workbook.id;
+  }
 
   if (!(upload instanceof File)) {
     return Response.json({ error: "Upload an .xlsx workbook to continue." }, { status: 400 });
@@ -126,10 +164,36 @@ export async function POST(request: Request): Promise<Response> {
   const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "qa-automation-"));
   const runId = randomUUID();
   const workerDirectory = path.join(process.cwd(), "apps", "worker");
-  const artifactsDirectory = path.join(workerDirectory, "artifacts", "workflow");
-  const artifactRoot = path.join(artifactsDirectory, `web-${runId}`);
+  const artifactRoot = buildUserScopedArtifactBase(
+    workerDirectory,
+    "workflow",
+    auth.user.id,
+    runId,
+  );
   const workbookName = safeUploadName(upload.name);
   const workbookPath = path.join(temporaryDirectory, workbookName || "workbook.xlsx");
+  const startedAt = new Date().toISOString();
+
+  const { error: createRunError } = await auth.supabase
+    .from("execution_runs")
+    .insert({
+      id: runId,
+      user_id: auth.user.id,
+      workbook_id: validatedWorkbookId,
+      status: "RUNNING",
+      started_at: startedAt,
+      metadata: {
+        sourceFileName: workbookName || "workbook.xlsx",
+      },
+    });
+
+  if (createRunError) {
+    await rm(temporaryDirectory, { recursive: true, force: true });
+    return Response.json(
+      { error: "Unable to initialize the execution run record." },
+      { status: 500 },
+    );
+  }
 
   try {
     const workbookBytes = new Uint8Array(await upload.arrayBuffer());
@@ -140,7 +204,7 @@ export async function POST(request: Request): Promise<Response> {
       }
     }
     await writeFile(workbookPath, workbookBytes);
-    await mkdir(artifactsDirectory, { recursive: true });
+    await mkdir(path.dirname(artifactRoot), { recursive: true });
     await runWorkerCommand("workflow", ["run", workbookPath, artifactRoot], envOverrides);
 
     const runDirectories = (await readdir(artifactRoot, { withFileTypes: true }))
@@ -163,6 +227,31 @@ export async function POST(request: Request): Promise<Response> {
     }
     await stat(outputWorkbookPath);
 
+    const passedCases = Number(executionResults.counts.PASS ?? 0);
+    const failedCases = Number(executionResults.counts.FAIL ?? 0);
+    const flakyCases = Number(executionResults.counts.FLAKY ?? 0);
+    const cannotRunCases = Number(executionResults.counts["CANNOT RUN"] ?? 0);
+    const totalCases = executionResults.cases.length;
+
+    await auth.supabase
+      .from("execution_runs")
+      .update({
+        status: "COMPLETED",
+        total_cases: totalCases,
+        passed_cases: passedCases,
+        failed_cases: failedCases,
+        flaky_cases: flakyCases,
+        cannot_run_cases: cannotRunCases,
+        completed_at: new Date().toISOString(),
+        metadata: {
+          sourceFileName: workbookName || "workbook.xlsx",
+          outputFileName: `${baseName}.results.xlsx`,
+          alreadyPassed: executionResults.alreadyPassed,
+        },
+      })
+      .eq("id", runId)
+      .eq("user_id", auth.user.id);
+
     return Response.json({
       generatedAt: executionResults.generatedAt,
       counts: executionResults.counts,
@@ -173,6 +262,14 @@ export async function POST(request: Request): Promise<Response> {
     });
   } catch (error) {
     console.error("Workbook automation failed:", error);
+    await auth.supabase
+      .from("execution_runs")
+      .update({
+        status: "FAILED",
+        completed_at: new Date().toISOString(),
+      })
+      .eq("id", runId)
+      .eq("user_id", auth.user.id);
     await rm(artifactRoot, { recursive: true, force: true });
     return Response.json(
       {

@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { getAuthServiceConfig, getPublicAppConfig } from "@/lib/env";
+import { getPublicAppConfig, getSupabasePublicConfig } from "@/lib/env";
+import { requireApiAdminUser } from "@/lib/supabase/require-api-user";
 
 export const runtime = "nodejs";
 
@@ -151,9 +152,23 @@ function checkPlaywrightStatus(): {
   }
 }
 
+function isSupabaseConfigured(): boolean {
+  try {
+    getSupabasePublicConfig();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(): Promise<Response> {
+  const auth = await requireApiAdminUser();
+  if (!auth.ok) {
+    return auth.response;
+  }
+
   const { executionMode } = getPublicAppConfig();
-  const { isConfigured: authConfigured } = getAuthServiceConfig();
+  const authConfigured = isSupabaseConfigured();
   const cfg = await readWorkerConfigMap();
   const { playwrightPackageAvailable, chromiumInstalled } =
     checkPlaywrightStatus();
@@ -237,7 +252,7 @@ export async function GET(): Promise<Response> {
     integrations: {
       authConfigured,
       historyBackendConfigured: false,
-      adminAuthorizationEnforced: false,
+      adminAuthorizationEnforced: true,
     },
     diagnostics,
   };

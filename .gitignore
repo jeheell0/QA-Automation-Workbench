@@ -15,7 +15,8 @@ next-env.d.ts
 # Environment files and secrets
 .env*
 *.env
-
+!.env.example
+.env.l*ocal
 # Playwright output
 playwright-report/
 test-results/

@@ -83,3 +83,45 @@ export function resolveSafeRedirectPath(
   }
   return trimmed;
 }
+
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+
+export interface PasswordSetupFormErrors {
+  password?: string;
+  confirmPassword?: string;
+}
+
+export type PasswordSetupValidationResult =
+  | { valid: true }
+  | { valid: false; errors: PasswordSetupFormErrors };
+
+/**
+ * Validates initial password setup without trimming or logging password values.
+ */
+export function validatePasswordSetup(input: {
+  password: string;
+  confirmPassword: string;
+}): PasswordSetupValidationResult {
+  const errors: PasswordSetupFormErrors = {};
+
+  if (input.password.length === 0) {
+    errors.password = "Enter a password.";
+  } else if (input.password.length < PASSWORD_MIN_LENGTH) {
+    errors.password = `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`;
+  } else if (input.password.length > PASSWORD_MAX_LENGTH) {
+    errors.password = `Password must be ${PASSWORD_MAX_LENGTH} characters or fewer.`;
+  }
+
+  if (input.confirmPassword.length === 0) {
+    errors.confirmPassword = "Confirm your password.";
+  } else if (input.password !== input.confirmPassword) {
+    errors.confirmPassword = "Passwords do not match.";
+  }
+
+  if (errors.password || errors.confirmPassword) {
+    return { valid: false, errors };
+  }
+
+  return { valid: true };
+}

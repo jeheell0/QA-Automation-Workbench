@@ -8,6 +8,8 @@ export const APP_ROUTES = {
   settings: "/settings",
   admin: "/admin",
   login: "/login",
+  authConfirm: "/auth/confirm",
+  setPassword: "/set-password",
 } as const;
 
 export interface StatusTokenMeta {

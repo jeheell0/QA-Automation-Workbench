@@ -1,12 +1,14 @@
 export type {
   AuthErrorCode,
   AuthIdentifierMode,
+  AuthProfile,
   AuthService,
   AuthSessionState,
   AuthUser,
   SignInCredentials,
   SignInResult,
   SignOutResult,
+  UserRole,
 } from "./auth.ts";
 
 export type {

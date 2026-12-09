@@ -5,16 +5,19 @@ import { PageContainer, PageHeader } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
 import { HistoryWorkbench } from "@/features/history/history-workbench";
 import { APP_ROUTES } from "@/lib/constants";
+import { requireUser } from "@/lib/supabase/require-user";
 
 export const metadata: Metadata = {
-  title: "Test History",
+  title: "History",
 };
 
-export default function HistoryPage() {
+export default async function HistoryPage() {
+  await requireUser();
+
   return (
     <PageContainer className="space-y-8">
       <PageHeader
-        title="Test History"
+        title="History"
         description="Review previous test runs, inspect case outcomes, and open detailed execution reports."
         actions={
           <Button variant="outline" size="sm" asChild>

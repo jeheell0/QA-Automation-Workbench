@@ -5,12 +5,15 @@ import { PageContainer, PageHeader } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
 import { AdminWorkbench } from "@/features/admin/admin-workbench";
 import { APP_ROUTES } from "@/lib/constants";
+import { requireAdminUser } from "@/lib/supabase/require-user";
 
 export const metadata: Metadata = {
   title: "Admin",
 };
 
-export default function AdminPage() {
+export default async function AdminPage() {
+  await requireAdminUser();
+
   return (
     <PageContainer className="space-y-8">
       <PageHeader

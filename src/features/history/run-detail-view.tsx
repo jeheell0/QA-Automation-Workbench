@@ -91,7 +91,7 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
           <Button variant="outline" size="sm" asChild>
             <Link href={APP_ROUTES.history}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to Test History
+              Back to History
             </Link>
           </Button>
         </div>
@@ -112,7 +112,7 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
               <Button asChild>
                 <Link href={APP_ROUTES.history}>
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  Back to Test History
+                  Back to History
                 </Link>
               </Button>
               <Button variant="secondary" asChild>
@@ -155,7 +155,7 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
         <Button variant="outline" size="sm" asChild className="self-start">
           <Link href={APP_ROUTES.history}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to Test History
+            Back to History
           </Link>
         </Button>
       </div>

@@ -1,8 +1,11 @@
 import * as React from "react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoginForm } from "@/features/auth/login-form";
+import { APP_ROUTES } from "@/lib/constants";
+import { getVerifiedUserContext } from "@/lib/supabase/require-user";
 
 export const metadata: Metadata = {
   title: "Login",
@@ -22,7 +25,13 @@ function LoginFormFallback() {
   );
 }
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const authContext = await getVerifiedUserContext();
+
+  if (authContext.status === "authenticated") {
+    redirect(APP_ROUTES.dashboard);
+  }
+
   return (
     <React.Suspense fallback={<LoginFormFallback />}>
       <LoginForm />

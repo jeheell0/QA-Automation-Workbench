@@ -29,7 +29,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuthSession } from "@/features/auth/auth-context";
 import { APP_ROUTES } from "@/lib/constants";
-import { authService, validateSignInCredentials } from "@/services/auth";
+import { validateSignInCredentials } from "@/services/auth/auth-validation";
+import {
+  getSupabaseBrowserClientSafe,
+  mapSupabaseAuthError,
+  resolveUserProfile,
+} from "@/services/auth/supabase-auth";
 import type { AuthErrorCode } from "@/types";
 
 type SubmissionFeedback =
@@ -48,10 +53,12 @@ type SubmissionFeedback =
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { session, setAuthenticatedUser } = useAuthSession();
-
-  const isConfigured = authService.isConfigured();
-  const identifierMode = authService.getIdentifierMode();
+  const {
+    session,
+    isConfigured,
+    setAuthenticatedUser,
+    setInactiveAccount,
+  } = useAuthSession();
 
   const identifierInputId = React.useId();
   const identifierErrorId = React.useId();
@@ -70,15 +77,29 @@ export function LoginForm() {
 
   const submittingLockRef = React.useRef(false);
 
-  const sessionExpiredFromQuery =
-    searchParams.get("reason") === "session-expired";
-  const nextPath = searchParams.get("next");
+  const reasonParam = searchParams.get("reason");
+  const sessionExpiredFromQuery = reasonParam === "session-expired";
+  const inactiveFromQuery =
+    reasonParam === "account-disabled" || reasonParam === "account-inactive";
+  const profileErrorFromQuery =
+    reasonParam === "profile-missing" || reasonParam === "profile-error";
+  const inviteExpiredFromQuery = reasonParam === "invite-expired";
+  const inviteInvalidFromQuery =
+    reasonParam === "invite-invalid" ||
+    reasonParam === "invite-missing" ||
+    reasonParam === "invite-unsupported";
 
   const showSessionExpiredNotice =
     !feedback &&
     (sessionExpiredFromQuery ||
       (session.status === "unauthenticated" &&
         session.reason === "session-expired"));
+
+  const showInactiveNotice =
+    !feedback && (inactiveFromQuery || session.status === "inactive");
+
+  const showContextErrorNotice =
+    !feedback && (profileErrorFromQuery || session.status === "error");
 
   const handleIdentifierChange = (value: string) => {
     setIdentifier(value);
@@ -108,7 +129,7 @@ export function LoginForm() {
 
     const validation = validateSignInCredentials(
       { identifier, password },
-      identifierMode,
+      "email",
     );
 
     if (!validation.valid) {
@@ -123,60 +144,101 @@ export function LoginForm() {
     setIsSubmitting(true);
 
     try {
-      const result = await authService.signIn(
-        {
-          identifier: validation.trimmedIdentifier,
-          password,
-        },
-        { nextPath },
-      );
-
-      if (result.ok) {
-        setPassword("");
-        setAuthenticatedUser(result.user);
+      const clientResult = getSupabaseBrowserClientSafe();
+      if (!clientResult.ok) {
         setFeedback({
-          kind: "success",
-          title: "Signed in",
-          message: `Authenticated as ${result.user.displayName || result.user.identifier}. Redirecting to workbench...`,
+          kind: "warning",
+          code: clientResult.code,
+          title: "Authentication Configuration Missing",
+          message: clientResult.message,
         });
-        router.push(result.redirectTo);
         return;
       }
 
-      if (result.code === "NOT_CONFIGURED") {
+      const supabase = clientResult.client;
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: validation.trimmedIdentifier,
+        password,
+      });
+
+      if (error) {
+        const mapped = mapSupabaseAuthError(error);
         setFeedback({
-          kind: "warning",
-          code: result.code,
-          title: "Backend Authentication Not Configured",
-          message: result.message,
+          kind: mapped.code === "SERVICE_UNAVAILABLE" ? "warning" : "error",
+          code: mapped.code,
+          title:
+            mapped.code === "INVALID_CREDENTIALS"
+              ? "Sign-In Failed"
+              : mapped.code === "NETWORK_ERROR"
+                ? "Connection Error"
+                : mapped.code === "SERVICE_UNAVAILABLE"
+                  ? "Authentication Service Unavailable"
+                  : "Unexpected Error",
+          message: mapped.message,
         });
-      } else if (result.code === "SERVICE_UNAVAILABLE") {
-        setFeedback({
-          kind: "warning",
-          code: result.code,
-          title: "Authentication Service Unavailable",
-          message: result.message,
-        });
-      } else if (result.code === "SESSION_EXPIRED") {
-        setFeedback({
-          kind: "warning",
-          code: result.code,
-          title: "Session Expired",
-          message: result.message,
-        });
-      } else {
+        return;
+      }
+
+      if (!data.user) {
         setFeedback({
           kind: "error",
-          code: result.code,
-          title:
-            result.code === "INVALID_CREDENTIALS"
-              ? "Sign-In Failed"
-              : result.code === "NETWORK_ERROR"
-                ? "Connection Error"
-                : "Unexpected Error",
-          message: result.message,
+          code: "UNEXPECTED_ERROR",
+          title: "Unexpected Error",
+          message: "Sign-in did not return an authenticated user.",
         });
+        return;
       }
+
+      const resolved = await resolveUserProfile(supabase, data.user);
+
+      if (resolved.status === "inactive") {
+        setPassword("");
+        setInactiveAccount(resolved.message);
+        setFeedback({
+          kind: "warning",
+          code: "ACCOUNT_INACTIVE",
+          title: "Account Inactive",
+          message: resolved.message,
+        });
+        return;
+      }
+
+      if (resolved.status === "error") {
+        await supabase.auth.signOut().catch(() => undefined);
+        setFeedback({
+          kind: "error",
+          code: resolved.code,
+          title:
+            resolved.code === "NETWORK_ERROR"
+              ? "Connection Error"
+              : "Profile Unavailable",
+          message: resolved.message,
+        });
+        return;
+      }
+
+      setPassword("");
+      setAuthenticatedUser(resolved.user, resolved.profile);
+      setFeedback({
+        kind: "success",
+        title: "Signed in",
+        message: `Authenticated as ${resolved.user.displayName || resolved.user.identifier}. Redirecting to dashboard...`,
+      });
+      router.push(APP_ROUTES.dashboard);
+      router.refresh();
+    } catch (error) {
+      const mapped = mapSupabaseAuthError(error);
+      setFeedback({
+        kind: mapped.code === "NOT_CONFIGURED" ? "warning" : "error",
+        code: mapped.code,
+        title:
+          mapped.code === "NOT_CONFIGURED"
+            ? "Authentication Configuration Missing"
+            : mapped.code === "NETWORK_ERROR"
+              ? "Connection Error"
+              : "Unexpected Error",
+        message: mapped.message,
+      });
     } finally {
       submittingLockRef.current = false;
       setIsSubmitting(false);
@@ -224,9 +286,8 @@ export function LoginForm() {
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             <AlertTitle>Authentication Not Configured</AlertTitle>
             <AlertDescription>
-              No sign-in service is connected to this workspace yet. You can
-              continue using Dashboard, Upload, Test History, Settings, and
-              Admin directly.
+              Supabase public authentication variables are missing. Check your
+              environment configuration before signing in.
             </AlertDescription>
           </Alert>
         ) : null}
@@ -238,6 +299,57 @@ export function LoginForm() {
             <AlertDescription>
               Your previous session has expired. Please sign in again to
               continue.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {showInactiveNotice ? (
+          <Alert variant="warning">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            <AlertTitle>Account Inactive</AlertTitle>
+            <AlertDescription>
+              {session.status === "inactive"
+                ? session.message
+                : "Your account is inactive and cannot access the workbench. Contact an administrator."}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {inviteExpiredFromQuery && !feedback ? (
+          <Alert variant="warning">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            <AlertTitle>Invitation Link Expired</AlertTitle>
+            <AlertDescription>
+              Your invitation link has expired. Ask an administrator to send you a
+              new invitation from the Admin panel.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {inviteInvalidFromQuery && !feedback ? (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" aria-hidden="true" />
+            <AlertTitle>Invalid Invitation Link</AlertTitle>
+            <AlertDescription>
+              {reasonParam === "invite-missing"
+                ? "This invitation link is incomplete. Open the full link from your email or request a new invitation from an administrator."
+                : reasonParam === "invite-unsupported"
+                  ? "This confirmation link type is not supported here. Contact an administrator if you need assistance."
+                  : "This invitation link is invalid or has already been used. If you already set your password, sign in below; otherwise ask an administrator for a new invitation."}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {showContextErrorNotice ? (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" aria-hidden="true" />
+            <AlertTitle>Profile Verification Failed</AlertTitle>
+            <AlertDescription>
+              {session.status === "error"
+                ? session.message
+                : reasonParam === "profile-missing"
+                  ? "Your workspace profile could not be found. Contact an administrator to complete account setup."
+                  : "Unable to verify your workspace profile. Please sign in again or contact an administrator."}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -268,21 +380,13 @@ export function LoginForm() {
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor={identifierInputId}>
-              {identifierMode === "email"
-                ? "Email address"
-                : "Email or username"}
-            </Label>
+            <Label htmlFor={identifierInputId}>Email address</Label>
             <Input
               id={identifierInputId}
               name="identifier"
-              type={identifierMode === "email" ? "email" : "text"}
-              autoComplete={identifierMode === "email" ? "email" : "username"}
-              placeholder={
-                identifierMode === "email"
-                  ? "name@company.com"
-                  : "name@company.com or username"
-              }
+              type="email"
+              autoComplete="email"
+              placeholder="name@company.com"
               value={identifier}
               onChange={(e) => handleIdentifierChange(e.target.value)}
               disabled={isSubmitting}
@@ -379,11 +483,8 @@ export function LoginForm() {
 
         {!isConfigured ? (
           <p className="text-center text-xs text-[var(--text-muted)]">
-            Authentication endpoint not yet connected. Configure{" "}
-            <code className="font-mono text-[11px]">
-              NEXT_PUBLIC_AUTH_API_BASE_URL
-            </code>{" "}
-            when the backend service is ready.
+            Authentication service not configured. Check your Supabase public
+            environment variables.
           </p>
         ) : null}
       </CardFooter>

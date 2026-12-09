@@ -5,12 +5,15 @@ import { PageContainer, PageHeader } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
 import { SettingsWorkbench } from "@/features/settings/settings-workbench";
 import { APP_ROUTES } from "@/lib/constants";
+import { requireUser } from "@/lib/supabase/require-user";
 
 export const metadata: Metadata = {
   title: "Settings",
 };
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+  await requireUser();
+
   return (
     <PageContainer className="space-y-8">
       <PageHeader

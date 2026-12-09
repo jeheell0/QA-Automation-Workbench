@@ -7,10 +7,11 @@ import {
   History,
   LayoutDashboard,
   LogIn,
-  Settings,
   ShieldCheck,
 } from "lucide-react";
+import { useAuthSession } from "@/features/auth/auth-context";
 import { APP_ROUTES } from "@/lib/constants";
+import { selectVisibleWorkbenchNavItems } from "@/lib/supabase/route-access-core";
 import { cn } from "@/lib/utils";
 
 export interface NavItem {
@@ -35,20 +36,8 @@ export const WORKBENCH_NAV_ITEMS: readonly NavItem[] = [
   },
   {
     href: APP_ROUTES.history,
-    label: "Test History",
+    label: "History",
     icon: History,
-    matchPrefix: true,
-  },
-  {
-    href: APP_ROUTES.settings,
-    label: "Settings",
-    icon: Settings,
-    matchPrefix: true,
-  },
-  {
-    href: APP_ROUTES.admin,
-    label: "Admin",
-    icon: ShieldCheck,
     matchPrefix: true,
   },
   {
@@ -58,6 +47,13 @@ export const WORKBENCH_NAV_ITEMS: readonly NavItem[] = [
     matchPrefix: false,
   },
 ] as const;
+
+const ADMIN_NAV_ITEM: NavItem = {
+  href: APP_ROUTES.admin,
+  label: "Admin",
+  icon: ShieldCheck,
+  matchPrefix: true,
+};
 
 export interface WorkbenchNavigationProps {
   orientation?: "horizontal" | "vertical";
@@ -71,7 +67,16 @@ export function WorkbenchNavigation({
   className,
 }: WorkbenchNavigationProps) {
   const pathname = usePathname();
+  const { session } = useAuthSession();
   const isVertical = orientation === "vertical";
+  const visibleItems = selectVisibleWorkbenchNavItems(
+    WORKBENCH_NAV_ITEMS,
+    ADMIN_NAV_ITEM,
+    {
+      status: session.status,
+      role: session.status === "authenticated" ? session.user.role : null,
+    },
+  );
 
   return (
     <nav
@@ -81,7 +86,7 @@ export function WorkbenchNavigation({
         className,
       )}
     >
-      {WORKBENCH_NAV_ITEMS.map((item) => {
+      {visibleItems.map((item) => {
         const isActive = item.matchPrefix
           ? pathname === item.href || pathname.startsWith(`${item.href}/`)
           : pathname === item.href;

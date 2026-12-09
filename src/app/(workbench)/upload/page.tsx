@@ -5,12 +5,15 @@ import { PageContainer, PageHeader } from "@/components/layout/page-container";
 import { Button } from "@/components/ui/button";
 import { WorkbookUploadWorkbench } from "@/features/upload/workbook-upload-workbench";
 import { APP_ROUTES } from "@/lib/constants";
+import { requireUser } from "@/lib/supabase/require-user";
 
 export const metadata: Metadata = {
   title: "Upload Workbook",
 };
 
-export default function UploadPage() {
+export default async function UploadPage() {
+  await requireUser();
+
   return (
     <PageContainer className="space-y-8">
       <PageHeader

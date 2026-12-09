@@ -30,7 +30,7 @@ export function DashboardHero() {
           <Button variant="secondary" asChild>
             <Link href={APP_ROUTES.history}>
               <History className="h-4 w-4" aria-hidden="true" />
-              View Test History
+              View History
             </Link>
           </Button>
         </div>

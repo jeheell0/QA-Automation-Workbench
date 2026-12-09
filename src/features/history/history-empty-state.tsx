@@ -14,25 +14,26 @@ export function HistoryEmptyState({ onLoadDemo }: HistoryEmptyStateProps) {
   return (
     <Card>
       <CardContent className="flex flex-col items-center justify-center px-6 py-12 text-center sm:px-10 sm:py-16">
-        <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--nav-active-border)] bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)]">
-          <History className="h-7 w-7" aria-hidden="true" />
+        <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--nav-active-border)] bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)]">
+          <History className="h-6 w-6" aria-hidden="true" />
         </span>
 
-        <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-          No execution history yet
+        <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
+          No test history yet
         </h2>
 
         <p className="mt-2 max-w-lg text-sm leading-relaxed text-[var(--text-secondary)]">
-          Completed and attempted automation runs will appear here once
-          execution is implemented and run records are available. Uploading a
-          workbook does not automatically create an execution run.
+          Saved execution history requires a connected run-history backend. To
+          run browser tests right now and download an updated{" "}
+          <span className="font-medium text-[var(--text-primary)]">.xlsx</span>{" "}
+          report, go to Upload Test Cases.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Button asChild>
             <Link href={APP_ROUTES.upload}>
               <Upload className="h-4 w-4" aria-hidden="true" />
-              Go to Upload
+              Upload Test Cases
             </Link>
           </Button>
 
@@ -43,12 +44,11 @@ export function HistoryEmptyState({ onLoadDemo }: HistoryEmptyStateProps) {
         </div>
 
         <p className="mt-4 max-w-md text-xs text-[var(--text-muted)]">
-          Loading demo history populates explicitly labeled{" "}
+          Demo History loads clearly labeled{" "}
           <span className="font-semibold text-[var(--text-secondary)]">
             SIMULATED DATA
           </span>{" "}
-          examples for UI exploration only. No real browser tests or Zendesk
-          actions are executed.
+          records in your browser so you can preview the run-detail layout.
         </p>
       </CardContent>
     </Card>

@@ -188,9 +188,9 @@ export function LoginForm() {
       <CardHeader className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[#00263A]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[#022631]">
               <Image
-                src="/images/concentrix-logo.jpg"
+                src="/images/cnx-hd-logo.png"
                 alt="Concentrix logo"
                 width={36}
                 height={36}
@@ -204,12 +204,12 @@ export function LoginForm() {
           </div>
 
           <Badge variant={isConfigured ? "emerald" : "gold"}>
-            {isConfigured ? "Auth Endpoint Configured" : "Setup Required"}
+            {isConfigured ? "Auth Connected" : "Auth Not Connected"}
           </Badge>
         </div>
 
         <div className="space-y-1 pt-1">
-          <CardTitle className="text-2xl font-semibold tracking-tight">
+          <CardTitle className="text-2xl font-bold tracking-tight">
             Welcome back
           </CardTitle>
           <CardDescription>
@@ -219,6 +219,18 @@ export function LoginForm() {
       </CardHeader>
 
       <CardContent className="space-y-4">
+        {!isConfigured ? (
+          <Alert variant="warning">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            <AlertTitle>Authentication Not Configured</AlertTitle>
+            <AlertDescription>
+              No sign-in service is connected to this workspace yet. You can
+              continue using Dashboard, Upload, Test History, Settings, and
+              Admin directly.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {showSessionExpiredNotice ? (
           <Alert variant="warning">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />

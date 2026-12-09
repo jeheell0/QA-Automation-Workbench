@@ -7,15 +7,15 @@ import { HistoryWorkbench } from "@/features/history/history-workbench";
 import { APP_ROUTES } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: "Execution History",
+  title: "Test History",
 };
 
 export default function HistoryPage() {
   return (
     <PageContainer className="space-y-8">
       <PageHeader
-        title="Execution History"
-        description="Review previous automation runs, inspect test outcomes, and open detailed execution reports."
+        title="Test History"
+        description="Review previous test runs, inspect case outcomes, and open detailed execution reports."
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href={APP_ROUTES.dashboard}>

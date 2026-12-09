@@ -455,11 +455,11 @@ function classifyClause(
     return { kind: "BLOCKED", question: `Expected Output contains an unfilled placeholder ("${placeholder}") in "${text}". What exact value or condition should be verified?` };
   }
 
-  // 4) ARIA role + name: "the Products heading is visible"
+  // 4) ARIA role + name: "the Products heading is visible" / "The Submit button is enabled"
   match = text.match(/^(?:the\s+)?(.+?)\s+(heading|button|link|tab|checkbox|dialog|banner|alert)\s+(is|are|should be)\s+(.+)$/i);
   if (match?.[1] && match[2] && match[3] && match[4] && !parseSelector(match[1])) {
     const predicate = analysePredicate(`${match[3]} ${match[4]}`);
-    if (predicate && (predicate.kind === "visible" || predicate.kind === "hidden")) {
+    if (predicate && (predicate.kind === "visible" || predicate.kind === "hidden" || predicate.kind === "enabled" || predicate.kind === "disabled")) {
       const q = qualifierHandling(predicate.rest, text);
       if (!q.ok) return { kind: "UNKNOWN" };
       const name = unwrap(match[1]);
@@ -473,12 +473,66 @@ function classifyClause(
     }
   }
 
+  // 4b) Labeled form field validation:
+  //     '"Last 4 Digits of Your Card*" field is visible|hidden|enabled|disabled'
+  //     '"Last 4 Digits of Your Card*" field has value "4829"'
+  match = text.match(/^(?:the\s+)?["“](.+?)["”]\s+field\s+(?:is|should be)\s+(not\s+)?(visible|displayed|shown|present|hidden|absent|removed|enabled|disabled)$/i);
+  if (match?.[1] && match[3]) {
+    const negated = Boolean(match[2]);
+    const rawState = match[3].toLocaleLowerCase();
+    let kind: "visible" | "hidden" | "enabled" | "disabled";
+    if (rawState === "hidden" || rawState === "absent" || rawState === "removed") kind = negated ? "visible" : "hidden";
+    else if (rawState === "enabled") kind = negated ? "disabled" : "enabled";
+    else if (rawState === "disabled") kind = negated ? "enabled" : "disabled";
+    else kind = negated ? "hidden" : "visible";
+    const label = match[1].trim();
+    return {
+      kind: "ASSERT",
+      subject: [],
+      notes: [],
+      assertions: [{
+        type: kind,
+        locator: { strategy: "label", value: label, exact: true },
+        description: `Verify the "${label}" field is ${kind}.`,
+      }],
+    };
+  }
+  match = text.match(/^(?:the\s+)?["“](.+?)["”]\s+field\s+has(?:\s+the)?\s+value\s+["“]([\s\S]*)["”]$/i);
+  if (match?.[1] && match[2] !== undefined) {
+    const label = match[1].trim();
+    return {
+      kind: "ASSERT",
+      subject: [],
+      notes: [],
+      assertions: [{
+        type: "value",
+        locator: { strategy: "label", value: label, exact: true },
+        expected: match[2],
+        description: `Verify the "${label}" field has value "${match[2]}".`,
+      }],
+    };
+  }
+
   // 5) Explicit selector in the clause: "[data-test='error'] is visible ..."
   const tokens = topLevelTokens(text);
   const selectorIndex = tokens.findIndex((token) => parseSelector(token) !== null);
   if (selectorIndex >= 0) {
     const selector = parseSelector(tokens[selectorIndex] ?? "");
     const predicateText = tokens.slice(selectorIndex + 1).join(" ");
+    const valueMatch = predicateText.match(/^has(?:\s+the)?\s+value\s+["“]([\s\S]*)["”]$/i);
+    if (selector && valueMatch?.[1] !== undefined) {
+      return {
+        kind: "ASSERT",
+        subject: [],
+        notes: [],
+        assertions: [{
+          type: "value",
+          locator: locatorFrom(selector),
+          expected: valueMatch[1],
+          description: "Verify the explicitly identified element has the explicitly stated input value.",
+        }],
+      };
+    }
     const predicate = selector ? analysePredicate(predicateText) : null;
     if (selector && predicate) {
       const q = qualifierHandling(predicate.rest, text);

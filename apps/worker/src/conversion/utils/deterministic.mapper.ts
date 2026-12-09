@@ -27,8 +27,21 @@ function splitSteps(value: string): string[] {
   return value
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter(Boolean);
+    .filter((line) => Boolean(line) && !/^```(?:\s*\[cite:\s*[\d,\s]+\])?$/i.test(line));
 }
+
+const ORDINAL_INDEX: Record<string, number> = {
+  first: 1,
+  "1st": 1,
+  second: 2,
+  "2nd": 2,
+  third: 3,
+  "3rd": 3,
+  fourth: 4,
+  "4th": 4,
+  fifth: 5,
+  "5th": 5,
+};
 
 function normalizeKey(value: string): string {
   return value.toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
@@ -152,6 +165,53 @@ function mapAction(sourceStep: string, testCase: PipelineCase): JsonRecord[] | n
       type: "click",
       locator: { strategy: "role", value: match[2].toLocaleLowerCase(), name: match[1].trim(), exact: true },
       description: `Click the explicitly identified ${match[2].toLocaleLowerCase()}.`,
+      sourceStep,
+    }];
+  }
+
+  match = step.match(/^(?:click|tap)\s+(?:on\s+)?(?:the\s+)?(first|second|third|fourth|fifth|1st|2nd|3rd|4th|5th)\s+dropdown(?:\s+menu)?$/i);
+  if (match?.[1]) {
+    const position = ORDINAL_INDEX[match[1].toLocaleLowerCase()];
+    if (position) {
+      return [{
+        type: "click",
+        locator: { strategy: "xpath", value: `(//*[@role="combobox"])[${position}]` },
+        description: `Open the ${match[1].toLocaleLowerCase()} dropdown menu.`,
+        sourceStep,
+      }];
+    }
+  }
+
+  // Match: Enter/Fill "..." into/in "Description*" field (targets Zendesk's rich-text editor directly)
+  match = step.match(/^(?:enter|input|type|fill)\s+["“']([\s\S]+?)["”']\s+(?:in|into)\s+(?:the\s+)?["“']?Description\*?["”']?(?:\s+field)?$/i);
+  if (match?.[1]) {
+    return [{
+      type: "fill",
+      locator: { strategy: "xpath", value: '//*[@aria-label="Description. Press Alt+0 for help."]' },
+      value: match[1],
+      description: "Fill the Zendesk rich-text Description editor with the explicitly supplied value.",
+      sourceStep,
+    }];
+  }
+
+  // Match: Click the "Please choose your issue below" dropdown / combobox
+  match = step.match(/^(?:click|tap)\s+(?:on\s+)?(?:the\s+)?["“'](.+?)["”']\s+(?:dropdown|combobox)(?:\s+menu)?$/i);
+  if (match?.[1]) {
+    return [{
+      type: "click",
+      locator: { strategy: "role", value: "combobox", name: match[1].trim(), exact: true },
+      description: `Open the explicitly labeled ${match[1].trim()} dropdown.`,
+      sourceStep,
+    }];
+  }
+
+  match = step.match(/^fill\s+(?:the\s+)?["“'](.+?)["”']\s+field\s+with\s+["“']([\s\S]+)["”']$/i);
+  if (match?.[1] && match[2]) {
+    return [{
+      type: "fill",
+      locator: { strategy: "label", value: match[1].trim(), exact: false },
+      value: match[2],
+      description: "Fill the explicitly labeled field with the explicitly supplied value.",
       sourceStep,
     }];
   }
@@ -348,24 +408,30 @@ function mapExpectedOutput(testCase: PipelineCase): { assertions: JsonRecord[]; 
   const quotes = quotedValues(expected);
   const urlMatch = expected.match(/(?:url|page address|address)\s*(?:is|equals|contains|should be)?\s*(https?:\/\/\S+|\/\S+)/i);
   if (urlMatch?.[1]) {
-    return { assertions: [{
-      type: "url", expected: urlMatch[1].replace(/[.,;]$/, ""), match: "contains",
-      description: "Verify the current URL against the explicitly stated expected URL.",
-    }], fullyMapped: true, requiresAi: false, questions: [] };
+    return {
+      assertions: [{
+        type: "url", expected: urlMatch[1].replace(/[.,;]$/, ""), match: "contains",
+        description: "Verify the current URL against the explicitly stated expected URL.",
+      }], fullyMapped: true, requiresAi: false, questions: []
+    };
   }
   if (quotes.length > 0 && /\b(respond|reply|say|says|message|communicat|display|show|contain)\b/i.test(expected)) {
     const phrase = quotes[0];
     if (/\bweb\s*rtc\b|text|chat|messag/.test(channel)) {
-      return { assertions: [{
-        type: "conversationResponse", expectedText: phrase, match: "contains",
-        description: "Verify that the conversation contains the explicitly quoted expected response.",
-      }], fullyMapped: true, requiresAi: false, questions: [] };
+      return {
+        assertions: [{
+          type: "conversationResponse", expectedText: phrase, match: "contains",
+          description: "Verify that the conversation contains the explicitly quoted expected response.",
+        }], fullyMapped: true, requiresAi: false, questions: []
+      };
     }
     if (/\b(display|show|visible|contain|message|confirmation|success|error)\b/i.test(expected)) {
-      return { assertions: [{
-        type: "text", locator: { strategy: "text", value: phrase, exact: true }, expected: phrase, match: "exact",
-        description: "Verify that the explicitly quoted expected text is displayed.",
-      }], fullyMapped: true, requiresAi: false, questions: [] };
+      return {
+        assertions: [{
+          type: "text", locator: { strategy: "text", value: phrase, exact: true }, expected: phrase, match: "exact",
+          description: "Verify that the explicitly quoted expected text is displayed.",
+        }], fullyMapped: true, requiresAi: false, questions: []
+      };
     }
   }
   return { assertions: [], fullyMapped: false, requiresAi: true, questions: [] };

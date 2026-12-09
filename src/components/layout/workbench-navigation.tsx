@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileSpreadsheet, History, LayoutDashboard, LogIn } from "lucide-react";
+import {
+  FileSpreadsheet,
+  History,
+  LayoutDashboard,
+  LogIn,
+  Settings,
+  ShieldCheck,
+} from "lucide-react";
 import { APP_ROUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -28,8 +35,20 @@ export const WORKBENCH_NAV_ITEMS: readonly NavItem[] = [
   },
   {
     href: APP_ROUTES.history,
-    label: "History",
+    label: "Test History",
     icon: History,
+    matchPrefix: true,
+  },
+  {
+    href: APP_ROUTES.settings,
+    label: "Settings",
+    icon: Settings,
+    matchPrefix: true,
+  },
+  {
+    href: APP_ROUTES.admin,
+    label: "Admin",
+    icon: ShieldCheck,
     matchPrefix: true,
   },
   {
@@ -75,8 +94,8 @@ export function WorkbenchNavigation({
             onClick={onNavigate}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "relative inline-flex items-center gap-2 rounded-lg border text-sm transition-colors",
-              isVertical ? "w-full px-3 py-2.5" : "px-3 py-1.5",
+              "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border text-[13px] transition-colors",
+              isVertical ? "w-full px-3 py-2.5 text-sm" : "px-2.5 py-1.5",
               isActive
                 ? "border-[var(--nav-active-border)] bg-[var(--nav-active-bg)] font-semibold text-[var(--nav-active-fg)]"
                 : "border-transparent font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)]",

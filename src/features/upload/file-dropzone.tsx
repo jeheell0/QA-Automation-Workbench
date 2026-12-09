@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Shield, Upload, UploadCloud } from "lucide-react";
+import { CheckCircle2, FileSpreadsheet, Upload, UploadCloud } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -13,14 +13,14 @@ import { cn } from "@/lib/utils";
 import { formatFileSize } from "@/services/upload";
 
 export interface FileDropzoneProps {
-  hasSelectedFile: boolean;
+  selectedFileName: string | null;
   hasError: boolean;
   isParsing: boolean;
   onFileSelected: (file: File) => void;
 }
 
 export function FileDropzone({
-  hasSelectedFile,
+  selectedFileName,
   hasError,
   isParsing,
   onFileSelected,
@@ -30,6 +30,7 @@ export function FileDropzone({
   const hintId = React.useId();
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
+  const hasSelectedFile = selectedFileName !== null;
 
   const openFilePicker = () => {
     if (!isParsing) {
@@ -42,7 +43,6 @@ export function FileDropzone({
     if (file) {
       onFileSelected(file);
     }
-    // Reset value so re-selecting the same file after removal still triggers onChange
     event.target.value = "";
   };
 
@@ -85,14 +85,14 @@ export function FileDropzone({
       onDrop={handleDrop}
       onClick={openFilePicker}
       className={cn(
-        "group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 text-center transition-colors focus-within:border-[var(--ring)] focus-within:ring-2 focus-within:ring-[var(--ring)]/30",
-        hasSelectedFile ? "py-7 sm:px-8 sm:py-8" : "py-10 sm:px-10 sm:py-14",
-        isParsing && "cursor-wait opacity-85",
+        "group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 text-center transition-all duration-200 focus-within:border-[var(--ring)] focus-within:ring-2 focus-within:ring-[var(--ring)]/30",
+        hasSelectedFile ? "py-6 sm:px-8 sm:py-7" : "py-10 sm:px-10 sm:py-12",
+        isParsing && "qa-upload-glow cursor-wait border-[var(--primary)]/70",
         isDragging
-          ? "border-[var(--primary)] bg-[var(--nav-active-bg)]/50"
+          ? "qa-upload-glow border-[var(--primary)] bg-[var(--nav-active-bg)]/50"
           : hasError
             ? "border-[var(--status-fail-border)] bg-[var(--surface-elevated)] hover:border-[var(--primary)]/70"
-            : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:border-[var(--primary)]/70 hover:bg-[var(--surface-secondary)]/45",
+            : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:border-[var(--primary)]/65 hover:bg-[var(--surface-secondary)]/35",
       )}
     >
       <input
@@ -107,38 +107,40 @@ export function FileDropzone({
         aria-describedby={hintId}
       />
 
-      <div className="flex max-w-lg flex-col items-center space-y-4">
+      <div className="flex max-w-lg flex-col items-center space-y-3.5">
         <span
           className={cn(
-            "flex h-14 w-14 items-center justify-center rounded-2xl border transition-colors",
+            "flex h-12 w-12 items-center justify-center rounded-2xl border transition-colors",
             isDragging
               ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]"
               : "border-[var(--nav-active-border)] bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)] group-hover:border-[var(--primary)]/50",
           )}
         >
-          <UploadCloud className="h-7 w-7" aria-hidden="true" />
+          {isParsing ? (
+            <FileSpreadsheet className="h-6 w-6 animate-pulse" aria-hidden="true" />
+          ) : (
+            <UploadCloud className="h-6 w-6" aria-hidden="true" />
+          )}
         </span>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           <Label
             htmlFor={inputId}
             id={headingId}
             onClick={(e) => e.stopPropagation()}
-            className="block cursor-pointer text-lg font-semibold tracking-tight text-[var(--text-primary)] sm:text-xl"
+            className="block cursor-pointer text-lg font-semibold tracking-tight text-[var(--text-primary)]"
           >
-            {isDragging
-              ? "Drop your workbook here"
-              : "Upload your test-case workbook"}
+            {isDragging ? "Drop your file here" : "Upload Test Cases"}
           </Label>
 
-          <p className="text-sm text-[var(--text-secondary)]">
+          <p className="text-sm font-normal text-[var(--text-secondary)]">
             {hasSelectedFile
-              ? "Drag and drop a replacement CSV or Excel file here, or choose another file. Selecting another file replaces the current import."
-              : "Drag and drop your CSV or Excel file here, or choose a file to get started."}
+              ? "Drop a new file or choose another workbook to replace the current import."
+              : "Drag and drop a workbook here, or choose a file from your computer."}
           </p>
         </div>
 
-        <div className="flex flex-col items-center justify-center gap-2.5 pt-1">
+        <div className="flex flex-col items-center justify-center gap-2 pt-0.5">
           <Button
             type="button"
             disabled={isParsing}
@@ -148,24 +150,20 @@ export function FileDropzone({
             }}
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
-            {hasSelectedFile ? "Choose Another File" : "Choose File"}
+            {hasSelectedFile ? "Replace File" : "Choose File"}
           </Button>
 
-          <Badge variant="muted" className="font-mono text-xs">
-            CSV, XLSX, XLS · Up to {formatFileSize(MAX_WORKBOOK_FILE_BYTES)}
-          </Badge>
+          <p id={hintId} className="text-xs text-[var(--text-muted)]">
+            CSV, XLSX, XLS · Maximum {formatFileSize(MAX_WORKBOOK_FILE_BYTES)}
+          </p>
         </div>
 
-        <p
-          id={hintId}
-          className="inline-flex items-center justify-center gap-1.5 pt-1 text-xs text-[var(--text-muted)]"
-        >
-          <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            Workbook preview is parsed locally. Running the pipeline uploads the
-            selected .xlsx to this application&apos;s configured backend for processing.
-          </span>
-        </p>
+        {selectedFileName ? (
+          <Badge variant="emerald" className="max-w-full gap-1.5 text-xs">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">Selected: {selectedFileName}</span>
+          </Badge>
+        ) : null}
       </div>
     </div>
   );

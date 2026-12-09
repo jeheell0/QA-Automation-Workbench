@@ -7,6 +7,7 @@ import {
   Eye,
   FileWarning,
   FlaskConical,
+  ImageOff,
   Info,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -42,6 +43,8 @@ export interface RunDetailViewProps {
   runId: string;
 }
 
+type DetailTab = "results" | "evidence";
+
 function displayText(value?: string): string {
   const trimmed = value?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : "Not available";
@@ -51,6 +54,7 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
   const { runs, isHydrated } = useHistoryRuns();
   const [selectedResult, setSelectedResult] =
     React.useState<HistoryTestResult | null>(null);
+  const [activeTab, setActiveTab] = React.useState<DetailTab>("results");
 
   if (!isHydrated) {
     return (
@@ -73,21 +77,21 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)]/80 pb-5">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
               Run not found
             </h1>
             <p className="text-sm text-[var(--text-secondary)]">
               No execution record matches{" "}
-              <code className="rounded bg-[var(--surface-secondary)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-primary)]">
+              <span className="rounded bg-[var(--surface-secondary)] px-1.5 py-0.5 text-xs font-medium tabular-nums text-[var(--text-primary)]">
                 {runId}
-              </code>
+              </span>
               .
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>
             <Link href={APP_ROUTES.history}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to History
+              Back to Test History
             </Link>
           </Button>
         </div>
@@ -108,7 +112,7 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
               <Button asChild>
                 <Link href={APP_ROUTES.history}>
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  Back to History
+                  Back to Test History
                 </Link>
               </Button>
               <Button variant="secondary" asChild>
@@ -130,19 +134,19 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
       <div className="flex flex-col gap-4 border-b border-[var(--border-subtle)]/80 pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+            <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--text-primary)]">
               {run.runId}
             </span>
             <StatusBadge status={run.runStatus} />
             <ExecutionModeBadge mode={run.executionMode} />
           </div>
 
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
             {run.runName || run.sourceFileName || `Run ${run.runId}`}
           </h1>
 
           {run.runName && run.sourceFileName ? (
-            <p className="font-mono text-xs text-[var(--text-secondary)]">
+            <p className="text-xs text-[var(--text-secondary)]">
               Source workbook: {run.sourceFileName}
             </p>
           ) : null}
@@ -151,7 +155,7 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
         <Button variant="outline" size="sm" asChild className="self-start">
           <Link href={APP_ROUTES.history}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to History
+            Back to Test History
           </Link>
         </Button>
       </div>
@@ -160,11 +164,11 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
       {run.executionMode === "SIMULATED" ? (
         <Alert variant="default" className="border-[var(--gold-badge-border)]">
           <FlaskConical className="h-4 w-4" aria-hidden="true" />
-          <AlertTitle>SIMULATED DATA — Illustrative Example Record</AlertTitle>
+          <AlertTitle>SIMULATED DATA — Demo Preview Record</AlertTitle>
           <AlertDescription>
             This record was loaded via Demo History for UI preview only. No real
-            Playwright browser execution or Zendesk interaction occurred, and no
-            screenshots or trace artifacts exist.
+            Playwright browser execution occurred, and no screenshots or trace
+            files exist.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -172,10 +176,9 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
       {/* Run Overview */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Run Overview</CardTitle>
+          <CardTitle className="text-base font-semibold">Run Overview</CardTitle>
           <CardDescription>
-            Execution metadata recorded for this run. Unavailable fields are
-            explicitly marked.
+            Execution metadata recorded for this run.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -187,7 +190,7 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
                   ? formatHistoryTimestamp(run.startedAt)
                   : "Not available"
               }
-              mono
+              tabular
             />
             <OverviewField
               label="Completion Time"
@@ -196,7 +199,7 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
                   ? formatHistoryTimestamp(run.completedAt)
                   : "Not available"
               }
-              mono
+              tabular
             />
             <OverviewField
               label="Duration"
@@ -205,12 +208,11 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
                   ? formatHistoryDuration(run.durationMs)
                   : "Not available"
               }
-              mono
+              tabular
             />
             <OverviewField
               label="Source Workbook"
               value={displayText(run.sourceFileName)}
-              mono
             />
             <OverviewField
               label="Target Application"
@@ -225,8 +227,12 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
               value={displayText(run.browserName)}
             />
             <OverviewField
-              label="Run Status / Mode"
-              value={`${run.runStatus} · ${run.executionMode}`}
+              label="Execution Mode"
+              value={
+                run.executionMode === "SIMULATED"
+                  ? "Simulated Demo"
+                  : "Live Execution"
+              }
             />
           </dl>
 
@@ -250,11 +256,11 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
           <Badge variant="muted">
             {outcomeSummary.source === "test_results"
               ? "Derived from individual test results"
-              : "Stored run summary counts (no detailed rows)"}
+              : "Stored run summary counts"}
           </Badge>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <OutcomeCountCard
             label="Total Tests"
             value={outcomeSummary.totalTests}
@@ -270,129 +276,199 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
             valueClass="text-[var(--status-fail-fg)]"
           />
           <OutcomeCountCard
-            label="Flaky"
+            label="Inconsistent Result"
             value={outcomeSummary.flakyCount}
             valueClass="text-[var(--status-flaky-fg)]"
           />
           <OutcomeCountCard
-            label="Cannot Run"
+            label="Unable to Run"
             value={outcomeSummary.cannotRunCount}
             valueClass="text-[var(--status-cannot-run-fg)]"
           />
         </div>
       </section>
 
-      {/* Individual Test Results */}
+      {/* Test Results & Evidence Tabs */}
       <Card>
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <CardTitle className="text-base">Individual Test Results</CardTitle>
-            <CardDescription>
-              Recorded test-case observations and outcome classifications for
-              this run.
-            </CardDescription>
+        <CardHeader className="space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <CardTitle className="text-base font-semibold">
+                Case Results &amp; Test Evidence
+              </CardTitle>
+              <CardDescription>
+                Inspect individual test-case observations and available
+                execution evidence.
+              </CardDescription>
+            </div>
+            <Badge variant="muted" className="tabular-nums">
+              {testResults.length} case{testResults.length === 1 ? "" : "s"}
+            </Badge>
           </div>
-          <Badge variant="muted">
-            {testResults.length} row{testResults.length === 1 ? "" : "s"}
-          </Badge>
+
+          <div
+            className="flex gap-2 border-b border-[var(--border-subtle)]"
+            role="tablist"
+            aria-label="Run detail sections"
+          >
+            <button
+              id="run-results-tab"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "results"}
+              aria-controls="run-results-panel"
+              onClick={() => setActiveTab("results")}
+              className={`cursor-pointer border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                activeTab === "results"
+                  ? "border-[var(--primary)] font-semibold text-[var(--text-primary)]"
+                  : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Test Results ({testResults.length})
+            </button>
+            <button
+              id="run-evidence-tab"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "evidence"}
+              aria-controls="run-evidence-panel"
+              onClick={() => setActiveTab("evidence")}
+              className={`cursor-pointer border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+                activeTab === "evidence"
+                  ? "border-[var(--primary)] font-semibold text-[var(--text-primary)]"
+                  : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              View Test Evidence
+            </button>
+          </div>
         </CardHeader>
 
         <CardContent>
-          {testResults.length === 0 ? (
-            <Alert variant="emerald">
-              <Info className="h-4 w-4" aria-hidden="true" />
-              <AlertTitle>No individual test results recorded</AlertTitle>
-              <AlertDescription>
-                This run has not produced detailed per-test observations yet.
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
-              <table className="w-full min-w-[840px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] bg-[var(--surface-secondary)]/70 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                    <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                      Test Case ID
-                    </th>
-                    <th scope="col" className="px-4 py-3 min-w-[160px]">
-                      Test Case Title
-                    </th>
-                    <th scope="col" className="px-4 py-3 min-w-[160px]">
-                      Expected Result
-                    </th>
-                    <th scope="col" className="px-4 py-3 min-w-[180px]">
-                      Actual Observation
-                    </th>
-                    <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                      Status
-                    </th>
-                    <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                      Duration
-                    </th>
-                    <th scope="col" className="px-4 py-3 min-w-[160px]">
-                      Error Details
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-4 py-3 text-right whitespace-nowrap"
-                    >
-                      Inspect
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]/70">
-                  {testResults.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="align-top transition-colors hover:bg-[var(--surface-secondary)]/35"
-                    >
-                      <td className="px-4 py-3 font-mono text-xs font-medium text-[var(--text-primary)] whitespace-nowrap">
-                        {item.testCaseId}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-[var(--text-primary)]">
-                        <div className="line-clamp-2 break-words">
-                          {item.testCaseTitle}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-[var(--text-secondary)]">
-                        <div className="line-clamp-3 break-words">
-                          {item.expectedResult}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-[var(--text-secondary)]">
-                        <div className="line-clamp-3 break-words">
-                          {item.actualObservation || "—"}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <StatusBadge status={item.status} />
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-[var(--text-secondary)] whitespace-nowrap">
-                        {formatHistoryDuration(item.durationMs)}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-[var(--status-fail-fg)]">
-                        <div className="line-clamp-3 break-words">
-                          {item.errorDetails || (
-                            <span className="text-[var(--text-muted)]">—</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setSelectedResult(item)}
-                          aria-label={`Inspect ${item.testCaseId}`}
+          {activeTab === "results" ? (
+            <div
+              id="run-results-panel"
+              role="tabpanel"
+              aria-labelledby="run-results-tab"
+            >
+              {testResults.length === 0 ? (
+                <Alert variant="emerald">
+                  <Info className="h-4 w-4" aria-hidden="true" />
+                  <AlertTitle>No individual test results recorded</AlertTitle>
+                  <AlertDescription>
+                    This run has not produced detailed per-test observations yet.
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
+                  <table className="w-full min-w-[820px] border-collapse text-left text-[13px] font-normal">
+                    <thead>
+                      <tr className="border-b border-[var(--border-subtle)] bg-[var(--surface-secondary)]/70 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                        <th scope="col" className="px-3 py-2 whitespace-nowrap">
+                          Test Case ID
+                        </th>
+                        <th scope="col" className="px-3 py-2 min-w-[160px]">
+                          Test Case Title
+                        </th>
+                        <th scope="col" className="px-3 py-2 min-w-[160px]">
+                          Expected Result
+                        </th>
+                        <th scope="col" className="px-3 py-2 min-w-[180px]">
+                          Actual Observation
+                        </th>
+                        <th scope="col" className="px-3 py-2 whitespace-nowrap">
+                          Status
+                        </th>
+                        <th scope="col" className="px-3 py-2 whitespace-nowrap">
+                          Duration
+                        </th>
+                        <th scope="col" className="px-3 py-2 min-w-[160px]">
+                          Error Details
+                        </th>
+                        <th
+                          scope="col"
+                          className="px-3 py-2 text-right whitespace-nowrap"
                         >
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          Details
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                          Inspect
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-subtle)]/70 font-normal">
+                      {testResults.map((item) => (
+                        <tr
+                          key={item.id}
+                          className="align-top transition-colors hover:bg-[var(--surface-secondary)]/35"
+                        >
+                          <td className="px-3 py-2 text-xs tabular-nums text-[var(--text-primary)] whitespace-nowrap">
+                            {item.testCaseId}
+                          </td>
+                          <td className="px-3 py-2 text-[var(--text-primary)]">
+                            <div className="line-clamp-2 break-words">
+                              {item.testCaseTitle}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 text-[var(--text-secondary)]">
+                            <div className="line-clamp-3 break-words">
+                              {item.expectedResult}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 text-[var(--text-secondary)]">
+                            <div className="line-clamp-3 break-words">
+                              {item.actualObservation || "—"}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            <StatusBadge status={item.status} />
+                          </td>
+                          <td className="px-3 py-2 text-xs tabular-nums text-[var(--text-secondary)] whitespace-nowrap">
+                            {formatHistoryDuration(item.durationMs)}
+                          </td>
+                          <td className="px-3 py-2 text-xs text-[var(--status-fail-fg)]">
+                            <div className="line-clamp-3 break-words">
+                              {item.errorDetails || (
+                                <span className="text-[var(--text-muted)]">
+                                  —
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 text-right whitespace-nowrap">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setSelectedResult(item)}
+                              aria-label={`Inspect ${item.testCaseId}`}
+                            >
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              Details
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div
+              id="run-evidence-panel"
+              role="tabpanel"
+              aria-labelledby="run-evidence-tab"
+              className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] px-6 py-10 text-center"
+            >
+              <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]">
+                <ImageOff className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                No screenshots or trace files available
+              </p>
+              <p className="mt-1 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
+                {run.executionMode === "SIMULATED"
+                  ? "This record is simulated demo data, so no Playwright screenshots or trace files were generated."
+                  : "Screenshot and trace artifact storage is not yet exposed through the run history API."}
+              </p>
             </div>
           )}
         </CardContent>
@@ -408,7 +484,7 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
             <>
               <DialogHeader className="space-y-2 pr-6">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="default" className="font-mono">
+                  <Badge variant="default" className="tabular-nums">
                     {selectedResult.testCaseId}
                   </Badge>
                   <StatusBadge status={selectedResult.status} />
@@ -475,17 +551,17 @@ export function RunDetailView({ runId }: RunDetailViewProps) {
 function OverviewField({
   label,
   value,
-  mono = false,
+  tabular = false,
 }: {
   label: string;
   value: string;
-  mono?: boolean;
+  tabular?: boolean;
 }) {
   return (
     <div className="space-y-1">
       <dt className="text-xs font-medium text-[var(--text-muted)]">{label}</dt>
       <dd
-        className={`break-words text-sm text-[var(--text-primary)] ${mono ? "font-mono text-xs" : ""}`}
+        className={`break-words text-sm text-[var(--text-primary)] ${tabular ? "tabular-nums" : ""}`}
       >
         {value}
       </dd>
@@ -506,7 +582,9 @@ function OutcomeCountCard({
     <Card>
       <CardContent className="space-y-1 p-4">
         <p className="text-xs font-medium text-[var(--text-muted)]">{label}</p>
-        <p className={`text-2xl font-semibold tracking-tight ${valueClass}`}>
+        <p
+          className={`text-2xl font-bold tabular-nums tracking-tight ${valueClass}`}
+        >
           {value}
         </p>
       </CardContent>
